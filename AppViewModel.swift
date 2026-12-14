@@ -1,6 +1,7 @@
 import Foundation
 import SwiftUI
 import Combine
+import UIKit
 
 // MARK: - App State
 enum AppView {
@@ -56,9 +57,44 @@ class AppViewModel: ObservableObject {
     /// view transitions (Dashboard → Workout → back) so the user always sees
     /// the SAME preview until they explicitly regenerate or complete a workout.
     @Published var plannedWorkout: (exercises: [Exercise], equipment: Set<Equipment>)?
+    /// Chosen session length in minutes, remembered per location.
+    @Published var sessionMinutesByLocation: [String: Int] =
+        (UserDefaults.standard.dictionary(forKey: AppViewModel.sessionMinutesKey) as? [String: Int]) ?? [:] {
+        didSet { UserDefaults.standard.set(sessionMinutesByLocation, forKey: Self.sessionMinutesKey) }
+    }
+    private static let sessionMinutesKey = "fitnessprime.sessionMinutesByLocation"
+    private static let preTravelLocationKey = "fitnessprime.preTravelLocation"
+
+    var targetSessionMinutes: Int {
+        get { sessionMinutesByLocation[profile.location.rawValue] ?? WorkoutTiming.defaultMinutes }
+        set { sessionMinutesByLocation[profile.location.rawValue] = newValue }
+    }
+
+    /// Changes whenever anything that shapes the generated workout changes,
+    /// so the dashboard knows its preview is stale.
+    var workoutInputsKey: String {
+        let equipment = profile.currentEquipment.map(\.rawValue).sorted().joined(separator: ",")
+        return "\(profile.location.rawValue)|\(equipment)|\(targetSessionMinutes)|\(todaysIntensity.rawValue)|\(profile.fitnessLevel.rawValue)|\(todaysStrengthFocus?.rawValue ?? "")"
+    }
+
+    /// This week's runs and strength days, from the marathon plan or the base phase.
+    var weekPlan: WeekPlan {
+        WeeklyPlanner.plan(marathon: WeeklyPlanner.savedMarathonPlan())
+    }
+
+    /// What today's strength session should emphasise; nil on run and rest days.
+    var todaysStrengthFocus: StrengthFocus? {
+        weekPlan.day(on: Date())?.strength
+    }
+
+    private var workoutStartedAt: Date?
+    private static let creditedGrialouKey = "fitnessprime.creditedGrialouSessions"
+
     @Published var activeExerciseIndex: Int = 0
     @Published var isResting: Bool = false
     @Published var restTimeRemaining: Int = 0
+    /// When the rest in progress ends.
+    private(set) var restEndsAt: Date?
     @Published var exerciseTimer: Int = 0
     @Published var isTimerRunning: Bool = false
     
@@ -79,7 +115,7 @@ class AppViewModel: ObservableObject {
     @Published var showAchievementUnlock: Bool = false
     @Published var unlockedAchievement: Achievement?
     @Published var showVideoTutorial: Bool = false
-    @Published var currentVideoURL: String?
+    @Published var currentVideoExercise: Exercise?
     
     // MARK: - CloudKit
     @Published var cloudKitAvailable: Bool = false
@@ -157,6 +193,44 @@ class AppViewModel: ObservableObject {
         loadData()
         checkIfOnboardingComplete()
         checkWeekReset()
+        
+        // Auto-trigger HealthKit auth on first launch.
+        // If user already granted/denied, this is a no-op (status determined).
+        // If never asked, iOS shows the permission dialog.
+        Task {
+            await requestHealthAuthIfNeeded()
+        }
+    }
+    
+    /// Single entry point for HealthKit auth. Runs the iOS permission dialog
+    /// only if the user has never been asked. Otherwise just refreshes data.
+    /// Always syncs `appleHealthConnected` with the actual iOS-level state.
+    @MainActor
+    func requestHealthAuthIfNeeded() async {
+        guard healthKit.isHealthKitAvailable else {
+            appleHealthConnected = false
+            return
+        }
+        
+        if !healthKit.hasRequestedAuthorization() {
+            // First time — show the iOS dialog
+            let granted = await healthKit.requestAuthorization()
+            appleHealthConnected = granted
+            if granted {
+                await refreshHealthData()
+            }
+        } else {
+            // Already determined (either allowed or denied previously).
+            // Try a fetch — if data comes back, we have read access.
+            await healthKit.fetchAllData()
+            healthDataSnapshot = healthKit.getHealthSnapshot()
+            // We're "connected" if at least one read returned data
+            appleHealthConnected = (healthKit.latestHRV != nil
+                || healthKit.latestRestingHeartRate != nil
+                || healthKit.latestSleepHours != nil
+                || healthKit.latestWeight != nil
+                || (healthKit.todaySteps ?? 0) > 0)
+        }
     }
     
     // MARK: - Data Persistence (Local)
@@ -200,6 +274,8 @@ class AppViewModel: ObservableObject {
         }
         
         // Medications
+        migrateBloodTestsIfNeeded()
+
         if let data = UserDefaults.standard.data(forKey: medicationsKey),
            let saved = try? JSONDecoder().decode([UserMedication].self, from: data) {
             medications = saved
@@ -270,24 +346,61 @@ class AppViewModel: ObservableObject {
         // Keep only last 30 days
         let thirtyDaysAgo = Calendar.current.date(byAdding: .day, value: -30, to: Date())!
         checkInHistory.removeAll { $0.date < thirtyDaysAgo }
-        
+
+        syncLocationWithTravel(checkIn)
         saveData()
+    }
+
+    /// Travel is an ordinary location: a "travelling" check-in switches to the
+    /// matching hotel location, and the first check-in back home restores the
+    /// location that was active before the trip.
+    private func syncLocationWithTravel(_ checkIn: DailyCheckIn) {
+        let defaults = UserDefaults.standard
+        if checkIn.isTraveling {
+            if !profile.location.isHotel {
+                defaults.set(profile.location.rawValue, forKey: Self.preTravelLocationKey)
+                profile.location = checkIn.travelLocation?.workoutLocation ?? .hotelNoGym
+            }
+        } else if let saved = defaults.string(forKey: Self.preTravelLocationKey) {
+            defaults.removeObject(forKey: Self.preTravelLocationKey)
+            if profile.location.isHotel, let previous = WorkoutLocation(rawValue: saved) {
+                profile.location = previous
+            }
+        }
     }
     
     // MARK: - Health Data Management
     func addBloodTestResult(_ result: BloodTestResult) {
-        bloodTestResults.append(result)
-        // Sort by date, newest first
-        bloodTestResults.sort { $0.testDate > $1.testDate }
-        // Keep only most recent per marker type
-        var seen = Set<BloodMarker>()
-        bloodTestResults = bloodTestResults.filter { result in
-            if seen.contains(result.marker) {
-                return false
-            }
-            seen.insert(result.marker)
-            return true
+        LabStore.shared.add([Self.labResult(from: result)])
+        syncGuidanceMarkers()
+    }
+
+    private static func labResult(from result: BloodTestResult) -> LabResult {
+        let test = LabCatalog.all.first { $0.markerName == result.marker.rawValue }
+        return LabResult(key: test?.key ?? result.marker.rawValue.lowercased(),
+                         name: test?.name ?? result.marker.rawValue,
+                         value: result.value, unit: result.marker.unit, date: result.testDate, source: .manual)
+    }
+
+    /// One-time: copies results saved before the lab timeline existed into it.
+    private func migrateBloodTestsIfNeeded() {
+        let flag = "fitnessprime.labsMigrated"
+        guard !UserDefaults.standard.bool(forKey: flag) else { return }
+        UserDefaults.standard.set(true, forKey: flag)
+        LabStore.shared.add(bloodTestResults.map(Self.labResult(from:)))
+    }
+
+    /// The training guidance reads the latest value of each marker it understands.
+    /// This refreshes those from the full lab timeline.
+    func syncGuidanceMarkers() {
+        migrateBloodTestsIfNeeded()
+        bloodTestResults = BloodMarker.allCases.compactMap { marker -> BloodTestResult? in
+            guard let test = LabCatalog.all.first(where: { $0.markerName == marker.rawValue }),
+                  let latest = LabStore.shared.results(forKey: test.key)
+                    .last(where: { LabCatalog.sameUnit($0.unit, marker.unit) }) else { return nil }
+            return BloodTestResult(marker: marker, value: latest.value, testDate: latest.date)
         }
+        .sorted { $0.testDate > $1.testDate }
         saveData()
     }
     
@@ -301,8 +414,46 @@ class AppViewModel: ObservableObject {
         saveData()
     }
     
+    // MARK: - Readiness Assessment (subjective + objective combined)
+
+    /// Combines today's subjective check-in with objective HealthKit data
+    /// to produce a comprehensive readiness assessment.
+    /// Returns nil if no check-in has been done today.
+    var todaysReadinessAssessment: ReadinessAssessment? {
+        guard let checkIn = todaysCheckIn else { return nil }
+        return ReadinessAssessment(
+            checkIn: checkIn,
+            healthData: healthDataSnapshot,
+            garminData: nil,
+            bloodMarkers: bloodTestResults,
+            medications: medications
+        )
+    }
+
+    /// Today's recommended workout intensity, combining subjective + objective signals.
+    /// Falls back to .moderate if no check-in exists yet.
+    var todaysIntensity: WorkoutIntensityLevel {
+        todaysReadinessAssessment?.overallReadiness ?? .moderate
+    }
+
     // MARK: - HealthKit Integration
     private let healthKit = HealthKitManager.shared
+    
+    /// True if the user has been prompted for HealthKit access at least once
+    /// (either allowed or denied). False only if never asked.
+    var hasRequestedHealthAuth: Bool {
+        healthKit.hasRequestedAuthorization()
+    }
+    
+    /// Opens the iOS Health app. Used when the user needs to manage their
+    /// per-data-type permissions (since iOS doesn't expose a deep-link to
+    /// our app's specific permission page).
+    func openHealthApp() {
+        if let url = URL(string: "x-apple-health://"),
+           UIApplication.shared.canOpenURL(url) {
+            UIApplication.shared.open(url)
+        }
+    }
     
     func toggleAppleHealth() {
         if !appleHealthConnected {
@@ -333,8 +484,8 @@ class AppViewModel: ObservableObject {
     func saveWorkoutToHealthKit(workout: Workout) async {
         guard appleHealthConnected, let completedAt = workout.completedAt else { return }
         
-        let startDate = completedAt.addingTimeInterval(-Double(workout.estimatedDuration * 60))
-        let caloriesBurned = Double(workout.estimatedDuration) * 5.0 // Rough estimate: 5 cal/min
+        let startDate = completedAt.addingTimeInterval(-Double(workout.loggedMinutes * 60))
+        let caloriesBurned = Double(workout.loggedMinutes) * 5.0 // Rough estimate: 5 cal/min
         
         _ = await healthKit.saveWorkout(
             activityType: .traditionalStrengthTraining,
@@ -345,6 +496,58 @@ class AppViewModel: ObservableObject {
         )
     }
     
+    // MARK: - Strava
+
+    func stravaTitle(for workout: Workout) -> String {
+        if workout.exercises.first?.id.hasPrefix("grialou_") == true,
+           let routine = workout.exercises.first?.description, !routine.isEmpty {
+            return "\(routine) (strength)"
+        }
+        return "Strength workout"
+    }
+
+    /// One line per exercise, with the logged weights and reps where there are any.
+    func stravaDescription(for workout: Workout) -> String {
+        let finished = workout.completedAt ?? workout.date
+        let entries = ExerciseLogStore.shared.entries.filter { abs($0.date.timeIntervalSince(finished)) < 1 }
+        func number(_ value: Double) -> String {
+            value == value.rounded() ? String(Int(value)) : String(format: "%.1f", value)
+        }
+        var lines = workout.exercises.map { exercise -> String in
+            guard let entry = entries.first(where: { $0.exerciseId == exercise.logId }) else {
+                return exercise.reps == "logged"
+                    ? "\(exercise.name): \(exercise.sets) sets"
+                    : "\(exercise.name): \(exercise.sets) x \(exercise.reps)"
+            }
+            let sets = entry.sets.map { set in
+                set.weight > 0 ? "\(number(set.weight)) lb x \(set.reps)" : "\(set.reps)"
+            }
+            return "\(exercise.name): \(sets.joined(separator: ", "))"
+        }
+        if let effort = workout.effortRating, EffortRating.labels.indices.contains(effort - 1) {
+            lines.append("Effort: \(EffortRating.labels[effort - 1])")
+        }
+        lines.append("Logged with FITNESS PRIME")
+        return lines.joined(separator: "\n")
+    }
+
+    @discardableResult
+    func postToStrava(_ workout: Workout) async -> Bool {
+        let finished = workout.completedAt ?? workout.date
+        return await StravaService.shared.upload(
+            id: workout.id,
+            name: stravaTitle(for: workout),
+            start: finished.addingTimeInterval(-Double(workout.loggedMinutes * 60)),
+            minutes: workout.loggedMinutes,
+            description: stravaDescription(for: workout))
+    }
+
+    private func postToStravaIfOn(_ workout: Workout) {
+        let strava = StravaService.shared
+        guard strava.isConnected, strava.autoUpload else { return }
+        Task { await postToStrava(workout) }
+    }
+
     func toggleGarmin() {
         garminConnected.toggle()
         if garminConnected {
@@ -464,7 +667,7 @@ class AppViewModel: ObservableObject {
     // MARK: - Workout Generation (Enhanced with readiness)
     // Generate a preview of what workout will look like (without starting it)
     func getWorkoutPreview() -> (exercises: [Exercise], equipment: Set<Equipment>)? {
-        let intensity = todaysCheckIn?.recommendedIntensity ?? .moderate
+        let intensity = todaysIntensity
         if intensity == .restDay { return nil }
         
         let availableEquipment = getAvailableEquipment()
@@ -502,36 +705,11 @@ class AppViewModel: ObservableObject {
     }
     
     private func getAvailableEquipment() -> Set<Equipment> {
-        let isTraveling = todaysCheckIn?.isTraveling ?? false
-        let travelLocation = todaysCheckIn?.travelLocation
-        
-        var availableEquipment: Set<Equipment>
-        var source: String
-        
-        if isTraveling {
-            // Use travel location equipment
-            if let travelEquipment = travelLocation?.equipmentAvailable, !travelEquipment.isEmpty {
-                availableEquipment = Set(travelEquipment)
-                source = "travel (\(travelLocation?.rawValue ?? "unknown"))"
-            } else {
-                // Default travel: bodyweight only
-                availableEquipment = [.bodyweight]
-                source = "travel (no location specified, bodyweight only)"
-            }
-        } else {
-            // Use current location's custom equipment from profile.locationProfiles
-            availableEquipment = profile.currentEquipment
-            source = "location \(profile.location.rawValue)"
-        }
-        
-        // Always include bodyweight as a fallback
-        availableEquipment.insert(.bodyweight)
-        
-        print("DEBUG getAvailableEquipment: source=\(source), equipment=\(availableEquipment.map { $0.rawValue }.sorted())")
-        
-        return availableEquipment
+        // The current location is the only source of equipment (travel check-ins
+        // switch the location itself). Bodyweight is always available.
+        profile.currentEquipment.union([.bodyweight])
     }
-    
+
     private func extendedDifficultyFilter(_ exercises: [Exercise], level: FitnessLevel, poolSize: Int) -> [Exercise] {
         // For beginners with a small pool, include intermediate exercises so equipment is well-used
         if level == .beginner && poolSize < 6 {
@@ -540,252 +718,322 @@ class AppViewModel: ObservableObject {
         return ExerciseDatabase.filterByDifficulty(exercises, level: level)
     }
 
+    /// Picks the main exercises for a session of `targetSessionMinutes`.
+    /// Readiness changes rest length (how hard it is), never the session length.
     private func generateExercisesForIntensity(_ intensity: WorkoutIntensityLevel, equipment: Set<Equipment>) -> [Exercise] {
-        // =============================================================
-        // Duration-driven exercise selection
-        // Keeps adding exercises until target minutes reached.
-        // Prefers equipment-specific exercises over bodyweight padding.
-        // =============================================================
-        
-        // 1. Determine target duration for the MAIN workout (not including warmup/cooldown)
-        let totalTargetMinutes: Int
-        switch intensity {
-        case .restDay:
-            return []
-        case .recovery:
-            totalTargetMinutes = 20
-        case .light:
-            totalTargetMinutes = 30
-        case .moderate:
-            totalTargetMinutes = 40
-        case .full:
-            totalTargetMinutes = 50
-        }
-        
-        let warmupMinutes = TrainingMethodology.AgeOptimizedTraining.warmupDuration(age: profile.age)
-        let cooldownMinutes = 6
-        let mainTargetMinutes = max(10, totalTargetMinutes - warmupMinutes - cooldownMinutes)
-        let mainTargetSeconds = mainTargetMinutes * 60
-        
+        guard intensity != .restDay else { return [] }
+
+        let totalMinutes = targetSessionMinutes
+        let mobilitySeconds = WorkoutTiming.mobilitySeconds(
+            itemCount: WorkoutTiming.warmupCount(age: profile.age, sessionMinutes: totalMinutes)
+                + WorkoutTiming.cooldownCount(sessionMinutes: totalMinutes)
+        )
+        let targetSeconds = max(300, totalMinutes * 60 - mobilitySeconds)
+
         let ageMultiplier = TrainingMethodology.AgeOptimizedTraining.recoveryMultiplier(age: profile.age)
-        let focus = profile.goals.randomElement() ?? .strength
-        
-        // 2. Rest multiplier based on intensity
         let restMultiplier: Double
         switch intensity {
         case .recovery: restMultiplier = 1.5
         case .light: restMultiplier = 1.25
-        case .moderate: restMultiplier = 1.0
+        case .moderate, .restDay: restMultiplier = 1.0
         case .full: restMultiplier = 0.9
-        case .restDay: restMultiplier = 1.0
         }
-        
-        // 3. Build two separate pools: equipment-specific and bodyweight
-        //    This lets us prefer equipment exercises over bodyweight padding
+        let repStyle = currentRepStyle
+        func prepared(_ exercise: Exercise) -> Exercise {
+            RepScheme.apply(repStyle, to: exercise.with(
+                restSeconds: Int(Double(exercise.restSeconds) * restMultiplier * ageMultiplier)))
+        }
+
+        // Pools: gear-specific exercises are preferred over bodyweight filler.
+        let focus = profile.goals.randomElement() ?? .strength
+        let wantsCardio = focus == .cardio || focus == .weightLoss || profile.goals.contains(.cardio)
         var equipmentPool: [Exercise] = []
         var bodyweightPool: [Exercise] = []
-        
-        for eq in equipment {
-            let strengthExercises = ExerciseDatabase.strengthExercises[eq] ?? []
 
+        for eq in equipment {
+            let strength = ExerciseDatabase.strengthExercises[eq] ?? []
+            let cardio = wantsCardio ? (ExerciseDatabase.cardioExercises[eq] ?? []) : []
             if eq == .bodyweight {
-                let filtered = ExerciseDatabase.filterByDifficulty(strengthExercises, level: profile.fitnessLevel)
-                bodyweightPool.append(contentsOf: filtered)
+                bodyweightPool += ExerciseDatabase.filterByDifficulty(strength, level: profile.fitnessLevel) + cardio
             } else {
-                // Use extended filter: beginners get intermediate exercises when pool would otherwise be tiny
-                let beginnerCount = strengthExercises.filter { $0.difficulty == .beginner }.count
-                let filtered = extendedDifficultyFilter(strengthExercises, level: profile.fitnessLevel, poolSize: beginnerCount)
-                equipmentPool.append(contentsOf: filtered)
-            }
-            
-            // Add cardio if relevant to goals
-            if focus == .cardio || focus == .weightLoss || profile.goals.contains(.cardio) {
-                let cardio = ExerciseDatabase.cardioExercises[eq] ?? []
-                if eq == .bodyweight {
-                    bodyweightPool.append(contentsOf: cardio)
-                } else {
-                    equipmentPool.append(contentsOf: cardio)
-                }
+                let beginnerCount = strength.filter { $0.difficulty == .beginner }.count
+                equipmentPool += extendedDifficultyFilter(strength, level: profile.fitnessLevel, poolSize: beginnerCount) + cardio
             }
         }
-        
-        equipmentPool.shuffle()
-        bodyweightPool.shuffle()
-        
-        // Safety net: if equipmentPool is empty but user's location includes non-bodyweight gear,
-        // something went wrong. Log it.
-        let nonBodyweightEquipment = equipment.subtracting([.bodyweight])
-        if !nonBodyweightEquipment.isEmpty && equipmentPool.isEmpty {
-            print("DEBUG WARNING: Location has \(nonBodyweightEquipment.map { $0.rawValue }) but equipment pool is empty")
+        let preferences = ExercisePreferenceStore.shared
+        equipmentPool = equipmentPool
+            .filter { ExerciseRequirements.isAvailable($0, with: equipment) && !preferences.isExcluded($0) }
+            .shuffled()
+        bodyweightPool = bodyweightPool.filter { !preferences.isExcluded($0) }.shuffled()
+
+        // Order within each pool: the planned day's focus first, then exercises
+        // marked "more often", then the rest; "less often" goes last.
+        let dayFocus = todaysStrengthFocus
+        func ordered(_ pool: [Exercise]) -> [Exercise] {
+            pool.enumerated().sorted { a, b in
+                let keyA = ((dayFocus?.matches(a.element) ?? true) ? 0 : 1, preferences.rank(a.element), a.offset)
+                let keyB = ((dayFocus?.matches(b.element) ?? true) ? 0 : 1, preferences.rank(b.element), b.offset)
+                return keyA < keyB
+            }.map(\.element)
         }
-        
-        // 4. Helper to estimate duration of an exercise (in seconds)
-        //    Uses already-adjusted rest time
-        func estimatedSeconds(for exercise: Exercise, adjustedRest: Int) -> Int {
-            let workPerSet = 45 // seconds of active work per set
-            let totalWork = exercise.sets * workPerSet
-            // Rest only between sets, not after the last one
-            let totalRest = max(0, exercise.sets - 1) * adjustedRest
-            // Add 15 seconds setup/transition
-            return totalWork + totalRest + 15
+        // Exercises whose main muscle is under half recovered are held back and
+        // only used if the session can't be filled without them.
+        let recovery = Dictionary(uniqueKeysWithValues: muscleStatuses().map { ($0.muscle, $0.recovery) })
+        func isTired(_ exercise: Exercise) -> Bool {
+            exercise.primaryMuscles.contains { (recovery[$0] ?? 1) < 0.5 }
         }
-        
-        // 5. Helper to adjust an exercise's rest for age and intensity
-        func adjustRest(for exercise: Exercise) -> Int {
-            return Int(Double(exercise.restSeconds) * restMultiplier * ageMultiplier)
-        }
-        
-        // 6. Selection: fill target duration, preferring equipment pool first,
-        //    ensuring variety in muscle groups
-        var selectedExercises: [Exercise] = []
+        let orderedEquipment = ordered(equipmentPool)
+        let orderedBodyweight = ordered(bodyweightPool)
+        let tiredPool = (orderedEquipment + orderedBodyweight).filter(isTired)
+        equipmentPool = orderedEquipment.filter { !isTired($0) }
+        bodyweightPool = orderedBodyweight.filter { !isTired($0) }
+        let hasGear = !equipment.subtracting([.bodyweight]).isEmpty
+
+        var selected: [Exercise] = []
         var usedIds = Set<String>()
-        var accumulatedSeconds = 0
-        
-        func tryAdd(_ exercise: Exercise) -> Bool {
-            guard !usedIds.contains(exercise.id) else { return false }
-            let adjustedRest = adjustRest(for: exercise)
-            let seconds = estimatedSeconds(for: exercise, adjustedRest: adjustedRest)
-            
-            // Accept if we're under target, OR close enough that skipping would leave a bigger gap
-            let projected = accumulatedSeconds + seconds
-            let remaining = mainTargetSeconds - accumulatedSeconds
-            // Add exercise if it fits OR if we're more than 2 min short (better over than under)
-            if projected <= mainTargetSeconds || remaining > 120 {
-                var modified = exercise
-                modified.restSeconds = adjustedRest
-                selectedExercises.append(modified)
-                usedIds.insert(exercise.id)
-                accumulatedSeconds += seconds
-                return true
-            }
-            return false
+        // With supersets on, paired exercises share their rest, so more work fits.
+        let supersetsOn = SupersetPlanner.isEnabled
+        func cost(_ exercise: Exercise) -> Int {
+            WorkoutTiming.seconds(for: exercise, sharedRest: supersetsOn && SupersetPlanner.canSuperset(exercise))
         }
-        
-        // Pass 1: Equipment-specific exercises, prioritizing muscle variety
+        var total: Int { selected.reduce(0) { $0 + cost($1) } }
+        var isShort: Bool { total < targetSeconds - 90 }
+
+        @discardableResult
+        func tryAdd(_ candidate: Exercise) -> Bool {
+            guard !usedIds.contains(candidate.id) else { return false }
+            let exercise = prepared(candidate)
+            let seconds = cost(exercise)
+            let remaining = targetSeconds - total
+            // Take it if it fits, or if we're clearly short and it won't badly overshoot.
+            guard seconds <= remaining || (remaining > 120 && seconds <= remaining + 180) else { return false }
+            selected.append(exercise)
+            usedIds.insert(candidate.id)
+            return true
+        }
+
+        // Bodyweight filler stays under 40% of the session while gear is available.
+        func bodyweightCapReached() -> Bool {
+            guard hasGear, !selected.isEmpty else { return false }
+            let bodyweightCount = selected.filter { $0.equipment == .bodyweight }.count
+            return Double(bodyweightCount) / Double(selected.count) >= 0.4
+        }
+
+        // 1. Gear exercises that add a new muscle group.
         var usedMuscles = Set<String>()
-        for exercise in equipmentPool {
-            guard accumulatedSeconds < mainTargetSeconds else { break }
-            let exerciseMuscles = Set(exercise.muscles)
-            let addsVariety = !exerciseMuscles.isSubset(of: usedMuscles)
-            // Accept all early, become more selective once pool is partially consumed
-            if addsVariety || selectedExercises.count < 3 {
-                if tryAdd(exercise) {
-                    usedMuscles.formUnion(exerciseMuscles)
+        for exercise in equipmentPool where total < targetSeconds {
+            let muscles = Set(exercise.muscles)
+            if (!muscles.isSubset(of: usedMuscles) || selected.count < 3), tryAdd(exercise) {
+                usedMuscles.formUnion(muscles)
+            }
+        }
+        // 2. Remaining gear exercises.
+        for exercise in equipmentPool where total < targetSeconds { tryAdd(exercise) }
+        // 3. Bodyweight filler, capped.
+        for exercise in bodyweightPool where total < targetSeconds && !bodyweightCapReached() { tryAdd(exercise) }
+        // 3b. Still short: allow muscles that are still recovering.
+        for exercise in tiredPool where isShort { tryAdd(exercise) }
+
+        // 4. Still short: add sets to what's already chosen (up to 5 per exercise)
+        //    before padding with more bodyweight work.
+        for _ in 0..<2 where isShort {
+            for index in selected.indices where isShort {
+                let exercise = selected[index]
+                if exercise.category == .strength, exercise.sets < 5 {
+                    selected[index] = exercise.with(sets: exercise.sets + 1)
                 }
             }
         }
-        
-        // Pass 2: Add remaining equipment exercises to hit target duration
-        for exercise in equipmentPool {
-            guard accumulatedSeconds < mainTargetSeconds else { break }
-            _ = tryAdd(exercise)
-        }
-        
-        // Pass 3: Pad with bodyweight exercises if still under target
-        //         When non-bodyweight gear is available, cap bodyweight at 40% of the workout
-        for exercise in bodyweightPool {
-            guard accumulatedSeconds < mainTargetSeconds else { break }
-            if !nonBodyweightEquipment.isEmpty {
-                let bwCount = selectedExercises.filter { $0.equipment == .bodyweight }.count
-                let total = selectedExercises.count
-                if total > 0 && Double(bwCount) / Double(total) >= 0.4 { break }
-            }
-            _ = tryAdd(exercise)
-        }
-        
-        // Pass 4: If we STILL don't have enough (very limited equipment), add another set of bodyweight
-        //         so the user still gets a full-length workout. Duplicates are fine - mark them as "Round 2".
-        if accumulatedSeconds < mainTargetSeconds - 60 {
-            let allBodyweight = ExerciseDatabase.strengthExercises[.bodyweight] ?? []
-            let filtered = ExerciseDatabase.filterByDifficulty(allBodyweight, level: profile.fitnessLevel)
-            for original in filtered.shuffled() {
-                guard accumulatedSeconds < mainTargetSeconds else { break }
-                if !nonBodyweightEquipment.isEmpty {
-                    let bwCount = selectedExercises.filter { $0.equipment == .bodyweight }.count
-                    let total = selectedExercises.count
-                    if total > 0 && Double(bwCount) / Double(total) >= 0.4 { break }
-                }
-                // Clone with new id to avoid dedup
-                let adjustedRest = adjustRest(for: original)
-                let seconds = estimatedSeconds(for: original, adjustedRest: adjustedRest)
-                let clone = Exercise(
-                    id: original.id + "_r2",
-                    name: original.name + " (Round 2)",
-                    muscles: original.muscles,
-                    difficulty: original.difficulty,
-                    videoURL: original.videoURL,
-                    reps: original.reps,
-                    sets: original.sets,
-                    restSeconds: adjustedRest,
-                    description: original.description,
-                    equipment: original.equipment,
-                    category: original.category,
-                    durationSeconds: original.durationSeconds
-                )
-                selectedExercises.append(clone)
-                accumulatedSeconds += seconds
+        // 5. Uncapped bodyweight filler.
+        for exercise in bodyweightPool where isShort { tryAdd(exercise) }
+        // 6. Last resort for very limited equipment: a second round of bodyweight moves.
+        if isShort {
+            let bodyweight = ExerciseDatabase.filterByDifficulty(
+                ExerciseDatabase.strengthExercises[.bodyweight] ?? [], level: profile.fitnessLevel)
+            for original in bodyweight.shuffled() where isShort && !preferences.isExcluded(original) {
+                selected.append(prepared(original).with(idSuffix: "_r2", nameSuffix: " (Round 2)"))
             }
         }
-        
-        // Debug output
-        print("""
-        DEBUG: Workout generation complete
-          Intensity: \(intensity.rawValue)
-          Target: \(mainTargetMinutes) min main (\(totalTargetMinutes) min total)
-          Equipment available: \(equipment.map { $0.rawValue }.sorted())
-          Equipment pool size: \(equipmentPool.count) exercises
-          Bodyweight pool size: \(bodyweightPool.count) exercises
-          Selected: \(selectedExercises.count) exercises totaling ~\(accumulatedSeconds / 60) min
-          Exercise breakdown by equipment: \(Dictionary(grouping: selectedExercises, by: { $0.equipment.rawValue }).mapValues { $0.count })
-        """)
-        
-        return selectedExercises
+
+        // Trim an overshoot by dropping sets from the longest exercises.
+        while total > targetSeconds + 120,
+              let index = selected.indices.filter({ selected[$0].sets > 2 }).max(by: { selected[$0].sets < selected[$1].sets }) {
+            selected[index] = selected[index].with(sets: selected[index].sets - 1)
+        }
+
+        return supersetsOn ? SupersetPlanner.arrange(selected).exercises : selected
     }
-    
-    func generateWorkout() {
-        let intensity = todaysCheckIn?.recommendedIntensity ?? .moderate
-        
-        if intensity == .restDay {
-            return
+
+    /// The rep range for the next catalog session; heavy sets are kept off easy days.
+    var currentRepStyle: RepStyle? {
+        let intensity = todaysIntensity
+        return RepScheme.currentStyle(allowHeavy: intensity == .moderate || intensity == .full)
+    }
+
+    /// An exercise added by hand, set to today's rep range.
+    func styledForToday(_ exercise: Exercise) -> Exercise {
+        RepScheme.apply(currentRepStyle, to: exercise)
+    }
+
+    // MARK: - Muscle recovery and swaps
+
+    /// How recovered each muscle group is, from logged sets, gym sessions and runs.
+    func muscleStatuses() -> [MuscleStatus] {
+        MuscleRecovery.statuses(
+            loads: MuscleRecovery.loads(
+                exerciseLog: ExerciseLogStore.shared.entries,
+                grialouSessions: GrialouLogStore().sessions,
+                externalWorkouts: healthKit.recentExternalWorkouts
+            ),
+            age: profile.age
+        )
+    }
+
+    /// Exercises that train the same main muscle with the equipment at this
+    /// location, sized like the one they would replace.
+    func alternatives(for exercise: Exercise, avoiding current: [Exercise]) -> [Exercise] {
+        let targets = Set(exercise.primaryMuscles)
+        guard !targets.isEmpty, exercise.category == .strength else { return [] }
+        let equipment = getAvailableEquipment()
+        let used = Set(current.map(\.logId))
+        let preferences = ExercisePreferenceStore.shared
+
+        return equipment
+            .flatMap { ExerciseDatabase.strengthExercises[$0] ?? [] }
+            .filter { candidate in
+                candidate.logId != exercise.logId
+                    && !used.contains(candidate.logId)
+                    && !preferences.isExcluded(candidate)
+                    && ExerciseRequirements.isAvailable(candidate, with: equipment)
+                    && !targets.isDisjoint(with: candidate.primaryMuscles)
+                    && (profile.fitnessLevel != .beginner || candidate.difficulty != .advanced)
+            }
+            .sorted { a, b in
+                (preferences.rank(a), a.equipment == exercise.equipment ? 0 : 1, a.name)
+                    < (preferences.rank(b), b.equipment == exercise.equipment ? 0 : 1, b.name)
+            }
+            .map { candidate in
+                // A weighted replacement for a weighted exercise keeps its rep range.
+                let keepsReps = RepScheme.applies(to: exercise) && RepScheme.applies(to: candidate)
+                return candidate.with(sets: exercise.sets, restSeconds: exercise.restSeconds,
+                                      reps: keepsReps ? exercise.reps : nil)
+            }
+    }
+
+    /// Replaces one main exercise in the workout in progress, keeping any superset it is part of.
+    func swapExercise(_ old: Exercise, with replacement: Exercise) {
+        guard var workout = currentWorkout,
+              let index = workout.exercises.firstIndex(where: { $0.id == old.id }) else { return }
+        workout.exercises[index] = replacement
+        workout.supersets = workout.supersets?.map { pair in pair.map { $0 == old.id ? replacement.id : $0 } }
+        currentWorkout = workout
+    }
+
+    /// The exercise done back to back with `exercise`, when `exercise` leads a superset.
+    func supersetPartner(of exercise: Exercise) -> Exercise? {
+        guard let workout = currentWorkout,
+              let pair = workout.supersets?.first(where: { $0.first == exercise.id }), pair.count == 2 else { return nil }
+        return workout.exercises.first { $0.id == pair[1] }
+    }
+
+    /// Rest after one set of `exercise`: none after the first half of a superset
+    /// (it goes straight into the second), the longer of the two after the second.
+    func restAfterSet(of exercise: Exercise) -> Int {
+        guard let workout = currentWorkout,
+              let pair = workout.supersets?.first(where: { $0.contains(exercise.id) }), pair.count == 2 else {
+            return exercise.restSeconds
         }
-        
-        let availableEquipment = getAvailableEquipment()
-        let mainExercises = generateExercisesForIntensity(intensity, equipment: availableEquipment)
-        
-        // Warmup: 3-5 flexibility exercises
-        let warmupCount = profile.age >= 60 ? 5 : 3
-        let warmup = Array(ExerciseDatabase.flexibilityExercises.prefix(warmupCount))
-        
-        // Cooldown: 3 flexibility exercises
-        let cooldown = Array(ExerciseDatabase.flexibilityExercises.suffix(3))
-        
-        // Calculate actual estimated duration
-        let warmupMinutes = TrainingMethodology.AgeOptimizedTraining.warmupDuration(age: profile.age)
-        let mainWorkoutMinutes = mainExercises.reduce(0) { total, exercise in
-            let exerciseTime = (exercise.sets * 45) + (exercise.sets * exercise.restSeconds)
-            return total + (exerciseTime / 60)
+        if pair[0] == exercise.id { return 0 }
+        let lead = workout.exercises.first { $0.id == pair[0] }
+        return max(lead?.restSeconds ?? 0, exercise.restSeconds)
+    }
+
+    /// Ticks off one set of an exercise in the workout in progress (used by the
+    /// Apple Watch) and starts the rest that follows it.
+    func completeSet(exerciseId: String, index: Int, weight: Double?, reps: Int?) {
+        guard let exercise = currentWorkout?.exercises.first(where: { $0.id == exerciseId }),
+              exercise.isLoggable else { return }
+        let log = ExerciseLogStore.shared
+        var sets = log.sets(for: exercise)
+        guard sets.indices.contains(index), !sets[index].done else { return }
+        if let reps { sets[index].reps = max(0, reps) }
+        if let weight, exercise.usesWeight {
+            sets[index].weight = max(0, weight)
+            for later in sets.indices where later > index && !sets[later].done {
+                sets[later].weight = sets[index].weight
+            }
         }
-        let cooldownMinutes = 6
-        
-        let estimatedDuration = warmupMinutes + mainWorkoutMinutes + cooldownMinutes
-        
-        let focus = profile.goals.randomElement() ?? .strength
-        
-        currentWorkout = Workout(
+        sets[index].done = true
+        log.update(sets, for: exercise)
+        log.noteDone(exerciseId: exercise.id, setId: sets[index].id)
+
+        let rest = restAfterSet(of: exercise)
+        if index < sets.count - 1, rest > 0 {
+            startRestTimer(seconds: rest)
+        }
+    }
+
+    /// How many exercises the screen in front of the user covers: 2 for a superset.
+    private var activeStepSize: Int {
+        guard let all = currentWorkout?.allExercises, all.indices.contains(activeExerciseIndex) else { return 1 }
+        return supersetPartner(of: all[activeExerciseIndex]) == nil ? 1 : 2
+    }
+
+    /// True when nothing follows what is on screen.
+    var isOnLastStep: Bool {
+        guard let all = currentWorkout?.allExercises else { return false }
+        return activeExerciseIndex + activeStepSize >= all.count
+    }
+
+    /// Wraps main exercises with a warm-up and cool-down sized for the session.
+    private func buildWorkout(main unarranged: [Exercise]) -> Workout {
+        let arranged = SupersetPlanner.isEnabled
+            ? SupersetPlanner.arrange(unarranged) : (exercises: unarranged, pairs: [])
+        let main = arranged.exercises
+        let minutes = targetSessionMinutes
+        let equipment = getAvailableEquipment()
+        let mobility = ExerciseDatabase.flexibilityExercises
+            .filter { equipment.contains($0.equipment) }
+            .shuffled()
+        let warmupCount = WorkoutTiming.warmupCount(age: profile.age, sessionMinutes: minutes)
+        let cooldownCount = WorkoutTiming.cooldownCount(sessionMinutes: minutes)
+
+        var workout = Workout(
             id: UUID(),
             date: Date(),
-            focus: focus,
-            warmup: warmup,
-            exercises: mainExercises,
-            cooldown: cooldown,
-            estimatedDuration: estimatedDuration,
+            focus: profile.goals.randomElement() ?? .strength,
+            warmup: Array(mobility.prefix(warmupCount)),
+            exercises: main,
+            cooldown: Array(mobility.dropFirst(warmupCount).prefix(cooldownCount)),
+            estimatedDuration: estimatedSessionMinutes(main: main),
             completed: false,
             completedAt: nil
         )
-        
+        workout.supersets = arranged.pairs.isEmpty ? nil : arranged.pairs
+        // Recorded only when the exercises really are in today's range (a saved
+        // workout keeps the reps it was saved with).
+        if let style = currentRepStyle,
+           main.contains(where: { RepScheme.applies(to: $0) && $0.reps.hasPrefix(style.rangeText) }) {
+            workout.repStyle = style
+        }
+        return workout
+    }
+
+    /// Whole-session estimate for a set of main exercises at the current length setting.
+    func estimatedSessionMinutes(main: [Exercise]) -> Int {
+        let pairedIds = SupersetPlanner.isEnabled
+            ? Set(SupersetPlanner.arrange(main).pairs.flatMap { $0 }) : []
+        return WorkoutTiming.sessionMinutes(main: main, age: profile.age,
+                                            targetMinutes: targetSessionMinutes, pairedIds: pairedIds)
+    }
+
+    func generateWorkout() {
+        let intensity = todaysIntensity
+        guard intensity != .restDay else { return }
+        currentWorkout = buildWorkout(
+            main: generateExercisesForIntensity(intensity, equipment: getAvailableEquipment()))
         activeExerciseIndex = 0
-        
-        print("DEBUG: Created workout with \(mainExercises.count) main exercises, estimated \(estimatedDuration) minutes")
+        workoutStartedAt = Date()
     }
     
     // MARK: - Location Management
@@ -810,47 +1058,19 @@ class AppViewModel: ObservableObject {
     /// Start a workout using exercises from the dashboard preview, so what
     /// you saw in the preview is exactly what you do. Avoids regenerating.
     func startWorkoutFromPreview(exercises previewExercises: [Exercise]) {
-        let intensity = todaysCheckIn?.recommendedIntensity ?? .moderate
-        guard intensity != .restDay else { return }
-        
-        // Warmup: 3-5 flexibility exercises based on age
-        let warmupCount = profile.age >= 60 ? 5 : 3
-        let warmup = Array(ExerciseDatabase.flexibilityExercises.shuffled().prefix(warmupCount))
-        
-        // Cooldown: 3 flexibility exercises
-        let cooldown = Array(ExerciseDatabase.flexibilityExercises.shuffled().prefix(3))
-        
-        // Estimate duration: sum each exercise time + warmup + cooldown
-        let exerciseSeconds = previewExercises.reduce(0) { total, ex in
-            total + ex.sets * 45 + max(0, ex.sets - 1) * ex.restSeconds + 15
-        }
-        let warmupSeconds = TrainingMethodology.AgeOptimizedTraining.warmupDuration(age: profile.age) * 60
-        let cooldownSeconds = 360
-        let estimatedDuration = (exerciseSeconds + warmupSeconds + cooldownSeconds) / 60
-        
-        currentWorkout = Workout(
-            id: UUID(),
-            date: Date(),
-            focus: profile.goals.randomElement() ?? .strength,
-            warmup: warmup,
-            exercises: previewExercises,
-            cooldown: cooldown,
-            estimatedDuration: estimatedDuration,
-            completed: false,
-            completedAt: nil
-        )
+        guard todaysIntensity != .restDay else { return }
+        currentWorkout = buildWorkout(main: previewExercises)
         activeExerciseIndex = 0
+        workoutStartedAt = Date()
         currentView = .workout
-        
-        print("DEBUG startWorkoutFromPreview: \(previewExercises.count) exercises, \(estimatedDuration) min")
     }
     
     func nextExercise() {
         guard let workout = currentWorkout else { return }
         let totalExercises = workout.allExercises.count
         
-        if activeExerciseIndex < totalExercises - 1 {
-            activeExerciseIndex += 1
+        if activeExerciseIndex + activeStepSize < totalExercises {
+            activeExerciseIndex += activeStepSize
             let restTime = workout.allExercises[activeExerciseIndex].restSeconds
             if restTime > 0 {
                 startRestTimer(seconds: restTime)
@@ -861,7 +1081,12 @@ class AppViewModel: ObservableObject {
     }
     
     func previousExercise() {
-        if activeExerciseIndex > 0 {
+        guard activeExerciseIndex > 0 else { return }
+        // Step back over both halves of a superset.
+        if activeExerciseIndex >= 2, let all = currentWorkout?.allExercises,
+           supersetPartner(of: all[activeExerciseIndex - 2])?.id == all[activeExerciseIndex - 1].id {
+            activeExerciseIndex -= 2
+        } else {
             activeExerciseIndex -= 1
         }
     }
@@ -869,14 +1094,12 @@ class AppViewModel: ObservableObject {
     func skipRest() {
         isResting = false
         restTimeRemaining = 0
+        restEndsAt = nil
         restTimerCancellable?.cancel()
     }
     
-    func completeWorkout() {
-        guard var workout = currentWorkout else {
-            print("DEBUG completeWorkout: NO currentWorkout, bailing")
-            return
-        }
+    func completeWorkout(effort: Int? = nil) {
+        guard var workout = currentWorkout else { return }
         
         let now = Date()
         let isMorning = Calendar.current.component(.hour, from: now) < 12
@@ -884,6 +1107,13 @@ class AppViewModel: ObservableObject {
         // Mark workout as completed FIRST (before any other operations that could fail)
         workout.completed = true
         workout.completedAt = now
+        workout.effortRating = effort
+        if let started = workoutStartedAt {
+            workout.actualMinutes = max(1, Int((now.timeIntervalSince(started) / 60).rounded()))
+        }
+        workoutStartedAt = nil
+        ExerciseLogStore.shared.commitDraft(for: workout.exercises, date: now)
+        RepScheme.didComplete(style: workout.repStyle)
         
         // Append to history IMMEDIATELY so it persists even if stats logic errors out
         workoutHistory.append(workout)
@@ -897,7 +1127,7 @@ class AppViewModel: ObservableObject {
         stats.totalWorkouts += 1
         stats.currentStreak += 1
         stats.longestStreak = max(stats.longestStreak, stats.currentStreak)
-        stats.totalMinutes += workout.estimatedDuration
+        stats.totalMinutes += workout.loggedMinutes
         stats.lastWorkoutDate = now
         
         switch workout.focus {
@@ -925,7 +1155,7 @@ class AppViewModel: ObservableObject {
         // XP based on intensity
         let baseXP = 50
         let intensityBonus: Int
-        switch todaysCheckIn?.recommendedIntensity ?? .moderate {
+        switch todaysIntensity {
         case .restDay: intensityBonus = 0
         case .recovery: intensityBonus = 10
         case .light: intensityBonus = 20
@@ -934,12 +1164,15 @@ class AppViewModel: ObservableObject {
         }
         addXP(baseXP + intensityBonus + workout.exercises.count * 5)
         
-        // Save to Apple Health if connected
-        if appleHealthConnected {
+        // Save to Apple Health if connected, unless the Apple Watch recorded
+        // the session itself (its copy has measured heart rate and calories).
+        let recordedOnWatch = WatchBridge.shared.workoutEnded(completed: true)
+        if appleHealthConnected, !recordedOnWatch {
             Task {
                 await saveWorkoutToHealthKit(workout: workout)
             }
         }
+        postToStravaIfOn(workout)
         
         currentWorkout = nil
         activeExerciseIndex = 0
@@ -955,7 +1188,66 @@ class AppViewModel: ObservableObject {
         }
     }
     
+    /// Gym routine sessions are logged in their own store. This gives each newly
+    /// finished one the same credit as any other workout: history, minutes, XP,
+    /// a gym visit and an Apple Health entry.
+    func creditCompletedGrialouSessions() {
+        let defaults = UserDefaults.standard
+        let completed = GrialouLogStore().sessions.filter(\.completed)
+
+        // First run: sessions from before this feature are not credited retroactively.
+        guard let creditedIds = defaults.stringArray(forKey: Self.creditedGrialouKey) else {
+            defaults.set(completed.map(\.id.uuidString), forKey: Self.creditedGrialouKey)
+            return
+        }
+        let credited = Set(creditedIds)
+        let fresh = completed.filter { !credited.contains($0.id.uuidString) }
+        guard !fresh.isEmpty else { return }
+
+        for session in fresh {
+            let performed = session.exercises.filter { $0.completedSetsCount > 0 }
+            let setCount = performed.reduce(0) { $0 + $1.completedSetsCount }
+            guard setCount > 0 else { continue }
+            let minutes = session.durationMinutes > 0 ? session.durationMinutes : setCount * 2
+            let workout = Workout(
+                id: session.id,
+                date: session.date,
+                focus: .strength,
+                warmup: [],
+                exercises: performed.map { logged in
+                    Exercise(
+                        id: "grialou_\(logged.exerciseId)", name: logged.exerciseName, muscles: [],
+                        difficulty: .intermediate, videoURL: "", reps: "logged",
+                        sets: logged.completedSetsCount, restSeconds: 0,
+                        description: session.routineName, equipment: .machines,
+                        category: .strength, durationSeconds: nil)
+                },
+                cooldown: [],
+                estimatedDuration: minutes,
+                completed: true,
+                completedAt: session.date,
+                actualMinutes: session.durationMinutes > 0 ? session.durationMinutes : nil
+            )
+            workoutHistory.append(workout)
+            stats.totalWorkouts += 1
+            stats.totalMinutes += minutes
+            stats.strengthWorkouts += 1
+            stats.lastWorkoutDate = max(stats.lastWorkoutDate ?? session.date, session.date)
+            gymTracker.logGymVisit()
+            addXP(80 + performed.count * 5)
+            if appleHealthConnected {
+                Task { await saveWorkoutToHealthKit(workout: workout) }
+            }
+            postToStravaIfOn(workout)
+        }
+        defaults.set(Array(credited.union(fresh.map(\.id.uuidString))), forKey: Self.creditedGrialouKey)
+        saveData()
+    }
+
     func cancelWorkout() {
+        WatchBridge.shared.workoutEnded(completed: false)
+        ExerciseLogStore.shared.discardDraft()
+        workoutStartedAt = nil
         currentWorkout = nil
         activeExerciseIndex = 0
         stopTimers()
@@ -981,17 +1273,23 @@ class AppViewModel: ObservableObject {
     }
     
     func startRestTimer(seconds: Int) {
+        restTimerCancellable?.cancel()
         restTimeRemaining = seconds
+        restEndsAt = Date().addingTimeInterval(Double(seconds))
         isResting = true
-        
-        restTimerCancellable = Timer.publish(every: 1, on: .main, in: .common)
+
+        // Counted from the end time, so it stays right while the phone is locked.
+        restTimerCancellable = Timer.publish(every: 0.5, on: .main, in: .common)
             .autoconnect()
             .sink { [weak self] _ in
-                guard let self = self else { return }
-                if self.restTimeRemaining > 0 {
-                    self.restTimeRemaining -= 1
+                guard let self, let end = self.restEndsAt else { return }
+                let remaining = Int(end.timeIntervalSinceNow.rounded(.up))
+                if remaining > 0 {
+                    if remaining != self.restTimeRemaining { self.restTimeRemaining = remaining }
                 } else {
+                    self.restTimeRemaining = 0
                     self.isResting = false
+                    self.restEndsAt = nil
                     self.restTimerCancellable?.cancel()
                 }
             }
@@ -1002,36 +1300,29 @@ class AppViewModel: ObservableObject {
         restTimerCancellable?.cancel()
         isTimerRunning = false
         isResting = false
+        restEndsAt = nil
     }
     
     // MARK: - Nutrition
-    func logMeal(food: Food, mealType: MealType) {
-        let entry = MealEntry(food: food, mealType: mealType)
-        todaysNutrition.meals.append(entry)
-        stats.mealLoggingStreak += 1
+    /// Calorie and macro targets for a day, shaped by that day's planned run or strength session.
+    func nutritionTargets(for date: Date = Date(), marathon: MarathonPlan? = WeeklyPlanner.savedMarathonPlan()) -> DayTargets {
+        let day = WeeklyPlanner.plan(for: date, marathon: marathon).day(on: date)
+        return NutritionTargets.compute(
+            weightLb: healthKit.latestWeight ?? profile.weight,
+            heightInches: profile.height,
+            age: profile.age,
+            day: day,
+            strengthMinutes: targetSessionMinutes,
+            settings: NutritionStore.shared.settings
+        )
+    }
+
+    /// Call after a food is logged: awards XP and keeps the logging streak honest.
+    func didLogFood() {
+        stats.mealLoggingStreak = NutritionStore.shared.streakDays
         addXP(5)
-        saveData()
-        checkAchievements()
     }
-    
-    func addWater() {
-        if todaysNutrition.waterGlasses < 12 {
-            todaysNutrition.waterGlasses += 1
-            saveData()
-        }
-    }
-    
-    func removeWater() {
-        if todaysNutrition.waterGlasses > 0 {
-            todaysNutrition.waterGlasses -= 1
-            saveData()
-        }
-    }
-    
-    func mealsFor(type: MealType) -> [MealEntry] {
-        todaysNutrition.meals.filter { $0.mealType == type }
-    }
-    
+
     // MARK: - App Sync
     func syncApp(_ appId: String) {
         isSyncing = true
@@ -1062,7 +1353,7 @@ class AppViewModel: ObservableObject {
     func showVideo(for exercise: Exercise) {
         // Always use YouTube search URL so we don't rely on hardcoded video IDs
         // (some of which are dead links). Search always returns current videos.
-        currentVideoURL = exercise.youtubeSearchURL
+        currentVideoExercise = exercise
         showVideoTutorial = true
     }
     
@@ -1086,6 +1377,11 @@ class AppViewModel: ObservableObject {
         bloodTestResults = []
         medications = []
         gymTracker = WeeklyGymTracker(targetVisits: 2)
+        NutritionStore.shared.resetAll()
+        LabStore.shared.resetAll()
+        SavedWorkoutStore.shared.resetAll()
+        RepScheme.reset()
+        StravaService.shared.resetAll()
         
         UserDefaults.standard.removeObject(forKey: profileKey)
         UserDefaults.standard.removeObject(forKey: statsKey)

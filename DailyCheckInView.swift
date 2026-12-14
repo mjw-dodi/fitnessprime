@@ -19,7 +19,10 @@ struct DailyCheckInView: View {
                 // Progress Bar
                 ProgressBar(progress: Double(currentPage + 1) / Double(totalPages))
                     .padding()
-                
+
+                // HealthKit context — shows objective data alongside subjective questions
+                HealthKitContextBanner()
+
                 // Page Content
                 TabView(selection: $currentPage) {
                     SleepPage(checkIn: $checkIn)
@@ -899,6 +902,50 @@ struct TipCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(AppTheme.accentAmber.opacity(0.1))
         .cornerRadius(AppTheme.cornerRadiusMedium)
+    }
+}
+
+// MARK: - HealthKit Context Banner
+/// Shows a compact strip of objective health data at the top of the check-in
+/// so the user can calibrate their subjective answers against what the Watch recorded.
+struct HealthKitContextBanner: View {
+    @StateObject private var healthKit = HealthKitManager.shared
+
+    var hasData: Bool {
+        healthKit.latestHRV != nil ||
+        healthKit.latestRestingHeartRate != nil ||
+        healthKit.latestSleepHours != nil
+    }
+
+    var body: some View {
+        if hasData {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("From your Watch & scale today:")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+
+                HStack(spacing: 16) {
+                    if let hrv = healthKit.latestHRV {
+                        Label("HRV \(Int(hrv))ms", systemImage: "waveform.path.ecg")
+                            .font(.caption)
+                    }
+                    if let rhr = healthKit.latestRestingHeartRate {
+                        Label("RHR \(Int(rhr))", systemImage: "heart.fill")
+                            .font(.caption)
+                    }
+                    if let sleep = healthKit.latestSleepHours {
+                        Label(String(format: "%.1fh", sleep), systemImage: "moon.zzz.fill")
+                            .font(.caption)
+                    }
+                }
+                .foregroundColor(.primary)
+            }
+            .padding()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.blue.opacity(0.08))
+            .cornerRadius(10)
+            .padding(.horizontal)
+        }
     }
 }
 

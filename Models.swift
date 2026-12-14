@@ -142,15 +142,17 @@ enum WorkoutLocation: String, Codable, CaseIterable, Identifiable {
     case hotelWithGym = "Hotel (with Gym)"
     case hotelNoGym = "Hotel (no Gym)"
     case gym = "Full Gym"
-    
+    case outdoors = "Outdoors"
+
     var id: String { rawValue }
-    
+
     var icon: String {
         switch self {
         case .kring, .newYork, .bamboo, .convent: return "house.fill"
         case .hotelWithGym: return "building.2.fill"
         case .hotelNoGym: return "bed.double.fill"
         case .gym: return "dumbbell.fill"
+        case .outdoors: return "tree.fill"
         }
     }
     
@@ -185,6 +187,8 @@ enum WorkoutLocation: String, Codable, CaseIterable, Identifiable {
             return [.bodyweight, .resistanceBands]
         case .gym:
             return Set(Equipment.allCases)
+        case .outdoors:
+            return [.bodyweight]
         }
     }
 }
@@ -287,10 +291,21 @@ struct Workout: Codable, Identifiable {
     var estimatedDuration: Int
     var completed: Bool
     var completedAt: Date?
+    /// Minutes actually spent, measured from start to finish.
+    var actualMinutes: Int? = nil
+    /// How hard the session felt, 1 (easy) to 5 (all-out).
+    var effortRating: Int? = nil
+    /// Pairs of exercise ids done back to back, when the session uses supersets.
+    var supersets: [[String]]? = nil
+    /// The rep range the weighted exercises were set to, when one was applied.
+    var repStyle: RepStyle? = nil
     
     var allExercises: [Exercise] {
         warmup + exercises + cooldown
     }
+
+    /// Real duration when it was measured, otherwise the estimate.
+    var loggedMinutes: Int { actualMinutes ?? estimatedDuration }
 }
 
 // MARK: - Stats

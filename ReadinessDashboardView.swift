@@ -3,54 +3,109 @@ import SwiftUI
 // MARK: - Readiness Dashboard View
 struct ReadinessDashboardView: View {
     @EnvironmentObject var viewModel: AppViewModel
+    @StateObject private var healthKit = HealthKitManager.shared
     @State private var showCheckIn = false
-    
+
     var body: some View {
         ScrollView {
             VStack(spacing: 20) {
                 // Today's Readiness Score
                 ReadinessScoreCard()
-                
+
+                // Body Metrics (HRV, RHR, Sleep, Weight from Apple Health)
+                BodyMetricsCard()
+
+                // "Why this readiness?" expandable reasoning
+                ReadinessReasoningView()
+
                 // Gym Requirement Tracker
                 GymRequirementCard()
-                
+
                 // Warnings & Recommendations
                 if !viewModel.currentWarnings.isEmpty {
                     WarningsSection()
                 }
-                
+
                 // Recent Activity from Apple Health (runs, etc.)
                 if viewModel.appleHealthConnected {
                     RecentActivitySection()
                 }
-                
+
+                // Today in the weekly plan
+                TodayPlanBanner()
+
+                // Which muscles are fresh
+                MuscleRecoveryCard()
+
                 // Recommended Workout
                 RecommendedWorkoutCard()
-                
+
                 // Quick Actions
                 QuickActionsGrid()
-                
+
                 // Tim Ferriss Tip of the Day
                 DailyTipCard()
-                
+
                 Spacer(minLength: 100)
             }
             .padding(.top)
         }
         .background(AppTheme.surfaceLight)
+        .refreshable {
+            await healthKit.fetchAllData()
+            viewModel.healthDataSnapshot = healthKit.getHealthSnapshot()
+        }
+        .task {
+            // Auto-refresh once per dashboard appear
+            await healthKit.fetchAllData()
+            viewModel.healthDataSnapshot = healthKit.getHealthSnapshot()
+        }
         .sheet(isPresented: $showCheckIn) {
             DailyCheckInView()
         }
         .onAppear {
             checkIfCheckInNeeded()
+            viewModel.creditCompletedGrialouSessions()
         }
     }
-    
+
     private func checkIfCheckInNeeded() {
         if viewModel.needsDailyCheckIn {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
                 showCheckIn = true
             }
+        }
+    }
+}
+
+// MARK: - Today's Plan Banner
+struct TodayPlanBanner: View {
+    @EnvironmentObject var viewModel: AppViewModel
+
+    var body: some View {
+        let plan = viewModel.weekPlan
+        if let today = plan.day(on: Date()) {
+            HStack(spacing: 12) {
+                Image(systemName: today.run != nil ? "figure.run" : today.strength != nil ? "dumbbell.fill" : "moon.zzz.fill")
+                    .font(.title3)
+                    .foregroundColor(AppTheme.accentAmber)
+                    .frame(width: 32)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Today's plan · \(plan.title)")
+                        .font(.caption)
+                        .foregroundColor(AppTheme.textSecondary)
+                    Text(today.run?.text ?? today.strength.map { "Strength · \($0.rawValue)" } ?? today.restNote)
+                        .font(.subheadline)
+                        .fontWeight(.semibold)
+                        .foregroundColor(AppTheme.textPrimary)
+                }
+                Spacer()
+            }
+            .padding()
+            .background(Color.white)
+            .cornerRadius(AppTheme.cornerRadiusMedium)
+            .shadow(color: AppTheme.cardShadow, radius: 4, x: 0, y: 2)
+            .padding(.horizontal)
         }
     }
 }
@@ -64,9 +119,9 @@ struct ReadinessScoreCard: View {
     }
     
     var intensity: WorkoutIntensityLevel {
-        viewModel.todaysCheckIn?.recommendedIntensity ?? .moderate
+        viewModel.todaysIntensity
     }
-    
+
     var scoreColor: Color {
         switch readinessScore {
         case 0..<40: return .red
@@ -419,9 +474,9 @@ struct ExternalWorkoutCard: View {
 // MARK: - Recommended Workout Card
 struct RecommendedWorkoutCard: View {
     @EnvironmentObject var viewModel: AppViewModel
-    
+
     var intensity: WorkoutIntensityLevel {
-        viewModel.todaysCheckIn?.recommendedIntensity ?? .moderate
+        viewModel.todaysIntensity
     }
     
     var body: some View {
@@ -507,44 +562,83 @@ struct ActivityOption: View {
     }
 }
 
+/// How gym sessions are chosen.
+enum GymMode: String, CaseIterable, Identifiable {
+    case mix, grialou, catalog
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .mix: return "Mix"
+        case .grialou: return "Grialou"
+        case .catalog: return "Catalog"
+        }
+    }
+}
+
 struct WorkoutContent: View {
     @EnvironmentObject var viewModel: AppViewModel
     let intensity: WorkoutIntensityLevel
     @StateObject private var grialouStore = GrialouLogStore()
     @State private var showFullPreview = false
+    @State private var preview: (exercises: [Exercise], equipment: Set<Equipment>)?
     @State private var grialouSkip = 0
-    @State private var showGrialouSession = false
-    @State private var useCustomWorkout = false
-    
-    // Read from app-level state so it survives view destruction
-    // when navigating to workout view and back
-    var preview: (exercises: [Exercise], equipment: Set<Equipment>)? {
-        viewModel.plannedWorkout
+    @State private var activeGrialouSession: GrialouSession?
+    @AppStorage("fitnessprime.gymMode") private var gymMode: GymMode = .mix
+    @AppStorage(SupersetPlanner.settingKey) private var supersetsOn = false
+    @AppStorage(RepScheme.settingKey) private var repSetting = RepSetting.auto.rawValue
+    @ObservedObject private var savedWorkouts = SavedWorkoutStore.shared
+    @State private var showSavedWorkouts = false
+    @State private var showAddExercise = false
+    @State private var showSavePrompt = false
+    @State private var saveName = ""
+
+    /// Whether the most recent logged workout was a Grialou session.
+    private var lastWorkoutWasGrialou: Bool {
+        viewModel.workoutHistory.last?.exercises.contains { $0.id.hasPrefix("grialou_") } ?? false
+    }
+
+    /// At the gym, Mix alternates: Grialou after a catalog workout, catalog after Grialou.
+    private var showsGrialou: Bool {
+        guard isAtGym else { return false }
+        switch gymMode {
+        case .grialou: return true
+        case .catalog: return false
+        case .mix: return !lastWorkoutWasGrialou
+        }
     }
 
     var isAtGym: Bool { viewModel.profile.location == .gym }
 
+    /// When a routine was last completed, on its own or inside a combined session.
+    private func lastDone(_ routineId: String) -> Date? {
+        grialouStore.sessions
+            .filter { $0.completed && GrialouPairing.routineIds(inSessionRoutineId: $0.routineId).contains(routineId) }
+            .map { $0.date }.max()
+    }
+
     // Routines sorted oldest-done-first; never-done routines rise to the top via .distantPast
     private var sortedRoutines: [GrialouRoutine] {
-        GrialouProgram.allRoutines.sorted { a, b in
-            let aLast = grialouStore.sessions
-                .filter { $0.routineId == a.id && $0.completed }
-                .map { $0.date }.max() ?? .distantPast
-            let bLast = grialouStore.sessions
-                .filter { $0.routineId == b.id && $0.completed }
-                .map { $0.date }.max() ?? .distantPast
-            return aLast < bLast
+        GrialouProgram.allRoutines.sorted {
+            (lastDone($0.id) ?? .distantPast) < (lastDone($1.id) ?? .distantPast)
         }
     }
 
+    /// The least recently done routine, combined with partners to fill the chosen length.
     private var recommendedRoutine: GrialouRoutine {
-        sortedRoutines[grialouSkip % GrialouProgram.allRoutines.count]
+        // On a planned strength day only routines that fit the day's focus are offered.
+        let focus = viewModel.todaysStrengthFocus
+        let rotation = sortedRoutines.filter { focus?.allows(routineId: $0.id) ?? true }
+        return GrialouPairing.session(
+            primary: rotation[grialouSkip % rotation.count],
+            rotation: rotation,
+            targetMinutes: viewModel.targetSessionMinutes
+        )
     }
 
     private func lastDoneText(for routine: GrialouRoutine) -> String {
-        let lastDate = grialouStore.sessions
-            .filter { $0.routineId == routine.id && $0.completed }
-            .map { $0.date }.max()
+        let lastDate = GrialouPairing.routineIds(inSessionRoutineId: routine.id).first.flatMap(lastDone)
         guard let date = lastDate else { return "Never done" }
         let days = Calendar.current.dateComponents([.day], from: date, to: Date()).day ?? 0
         if days == 0 { return "Done today" }
@@ -563,15 +657,22 @@ struct WorkoutContent: View {
     }
 
     private func computedDuration(for preview: (exercises: [Exercise], equipment: Set<Equipment>)) -> String {
-        let exerciseSeconds = preview.exercises.reduce(0) { total, ex in
-            let work = ex.sets * 45
-            let rest = max(0, ex.sets - 1) * ex.restSeconds
-            return total + work + rest + 15
+        "\(viewModel.estimatedSessionMinutes(main: preview.exercises)) min"
+    }
+
+    private var lengthPicker: some View {
+        HStack(spacing: 8) {
+            Text("Length")
+                .font(.caption)
+                .fontWeight(.medium)
+                .foregroundColor(AppTheme.textSecondary)
+            Picker("Session length", selection: $viewModel.targetSessionMinutes) {
+                ForEach(WorkoutTiming.lengthOptions, id: \.self) { minutes in
+                    Text("\(minutes) min").tag(minutes)
+                }
+            }
+            .pickerStyle(.segmented)
         }
-        let warmup = TrainingMethodology.AgeOptimizedTraining.warmupDuration(age: viewModel.profile.age) * 60
-        let cooldown = 360
-        let totalMinutes = (exerciseSeconds + warmup + cooldown) / 60
-        return "\(totalMinutes) min"
     }
 
     var body: some View {
@@ -580,7 +681,7 @@ struct WorkoutContent: View {
             // Header — content adapts to gym vs other locations
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
-                    if isAtGym && !useCustomWorkout {
+                    if showsGrialou {
                         Text("\(recommendedRoutine.emoji) \(recommendedRoutine.name)")
                             .font(.title3)
                             .fontWeight(.semibold)
@@ -590,11 +691,11 @@ struct WorkoutContent: View {
                             .foregroundColor(AppTheme.textSecondary)
 
                         HStack(spacing: 6) {
-                            Label("~\(recommendedRoutine.estimatedMinutes) min", systemImage: "clock")
                             Label(intensityLabel, systemImage: "flame")
                             Text("·")
                             Text(lastDoneText(for: recommendedRoutine))
                         }
+                        .lineLimit(1)
                         .font(.caption)
                         .foregroundColor(AppTheme.textSecondary)
                     } else {
@@ -622,10 +723,10 @@ struct WorkoutContent: View {
                 HStack(spacing: 8) {
                     // At gym: cycles to next Grialou routine. Elsewhere: re-rolls custom workout.
                     Button(action: {
-                        if isAtGym && !useCustomWorkout {
+                        if showsGrialou {
                             grialouSkip += 1
                         } else {
-                            viewModel.regenerateWorkoutPlan()
+                            preview = viewModel.getWorkoutPreview()
                         }
                     }) {
                         Image(systemName: "arrow.clockwise")
@@ -640,17 +741,70 @@ struct WorkoutContent: View {
                 }
             }
 
+            lengthPicker
+
+            if !showsGrialou {
+                Toggle(isOn: $supersetsOn) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Supersets")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundColor(AppTheme.textPrimary)
+                        Text("Pairs exercises back to back, so more fits in the same time")
+                            .font(.caption)
+                            .foregroundColor(AppTheme.textSecondary)
+                    }
+                }
+                .tint(AppTheme.accentAmber)
+
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Rep range")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundColor(AppTheme.textPrimary)
+                        Text(repRangeCaption)
+                            .font(.caption)
+                            .foregroundColor(AppTheme.textSecondary)
+                    }
+                    Spacer()
+                    Menu {
+                        Picker("Rep range", selection: $repSetting) {
+                            ForEach(RepSetting.allCases) { option in
+                                Text(option.title).tag(option.rawValue)
+                            }
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text(repRangeValue)
+                            Image(systemName: "chevron.up.chevron.down")
+                                .font(.caption)
+                        }
+                        .font(.subheadline.weight(.medium))
+                        .foregroundColor(AppTheme.accentAmber)
+                    }
+                }
+            }
+
             // Gym mode picker — equal-weight choice between Grialou and custom
             if isAtGym {
-                Picker("Workout type", selection: $useCustomWorkout) {
-                    Text("Grialou Program").tag(false)
-                    Text("Custom Workout").tag(true)
+                Picker("Workout type", selection: $gymMode) {
+                    ForEach(GymMode.allCases) { mode in
+                        Text(mode.label).tag(mode)
+                    }
                 }
                 .pickerStyle(.segmented)
+
+                if gymMode == .mix {
+                    Text(showsGrialou
+                         ? "Mix: a Grialou session today. Next time, a catalog workout."
+                         : "Mix: a catalog workout today, since your last session was Grialou.")
+                        .font(.caption)
+                        .foregroundColor(AppTheme.textSecondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
 
             // ── GYM: Grialou routine recommendation ─────────────────────
-            if isAtGym && !useCustomWorkout {
+            if showsGrialou {
 
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
@@ -691,7 +845,7 @@ struct WorkoutContent: View {
                 .background(AppTheme.surfaceLight)
                 .cornerRadius(AppTheme.cornerRadiusMedium)
 
-                Button(action: { showGrialouSession = true }) {
+                Button(action: { activeGrialouSession = GrialouSession.new(from: recommendedRoutine) }) {
                     HStack {
                         Image(systemName: "play.fill")
                         Text("Start Grialou Session")
@@ -757,8 +911,26 @@ struct WorkoutContent: View {
                         }
 
                         VStack(spacing: 6) {
+                            let pairs = supersetsOn ? SupersetPlanner.arrange(preview.exercises).pairs : []
                             ForEach(showFullPreview ? preview.exercises : Array(preview.exercises.prefix(3))) { exercise in
-                                ExercisePreviewRow(exercise: exercise)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    if let label = supersetLabel(for: exercise, in: pairs) {
+                                        Text(label)
+                                            .font(.caption2.weight(.semibold))
+                                            .foregroundColor(AppTheme.accentAmber)
+                                            .padding(.leading, 36)
+                                    }
+                                    HStack(spacing: 4) {
+                                        ExercisePreviewRow(exercise: exercise)
+                                        ExerciseOptionsMenu(
+                                            exercise: exercise,
+                                            alternatives: viewModel.alternatives(for: exercise, avoiding: preview.exercises),
+                                            onSwap: { replaceInPreview(exercise, with: $0) },
+                                            onExclude: { alternative in replaceInPreview(exercise, with: alternative) },
+                                            onRemove: { replaceInPreview(exercise, with: nil) }
+                                        )
+                                    }
+                                }
                             }
                             if !showFullPreview && preview.exercises.count > 3 {
                                 Text("+ \(preview.exercises.count - 3) more exercises")
@@ -771,6 +943,16 @@ struct WorkoutContent: View {
                     .padding()
                     .background(AppTheme.surfaceLight)
                     .cornerRadius(AppTheme.cornerRadiusMedium)
+                }
+
+                HStack(spacing: 8) {
+                    previewAction("Add", icon: "plus") { showAddExercise = true }
+                    previewAction("Save", icon: "square.and.arrow.down") {
+                        saveName = ""
+                        showSavePrompt = true
+                    }
+                    previewAction(savedWorkouts.workouts.isEmpty ? "Saved" : "Saved (\(savedWorkouts.workouts.count))",
+                                  icon: "bookmark") { showSavedWorkouts = true }
                 }
 
                 if intensity != .recovery {
@@ -808,10 +990,91 @@ struct WorkoutContent: View {
             }
         }
         .onAppear {
-            viewModel.ensurePlannedWorkout()
+            if preview == nil {
+                preview = viewModel.getWorkoutPreview()
+            }
         }
-        .sheet(isPresented: $showGrialouSession) {
-            GrialouRoutineDetailView(routine: recommendedRoutine, store: grialouStore)
+        .onChange(of: viewModel.workoutInputsKey) {
+            preview = viewModel.getWorkoutPreview()
+        }
+        .onChange(of: supersetsOn) {
+            preview = viewModel.getWorkoutPreview()
+        }
+        .onChange(of: repSetting) {
+            preview = viewModel.getWorkoutPreview()
+        }
+        .sheet(isPresented: $showSavedWorkouts) {
+            SavedWorkoutsSheet { saved in
+                setPreview(saved.exercises)
+                showFullPreview = true
+            }
+        }
+        .sheet(isPresented: $showAddExercise) {
+            AddExerciseSheet(current: preview?.exercises ?? []) { exercise in
+                setPreview((preview?.exercises ?? []) + [viewModel.styledForToday(exercise)])
+                showFullPreview = true
+            }
+        }
+        .alert("Save this workout", isPresented: $showSavePrompt) {
+            TextField("Name, e.g. Hotel upper body", text: $saveName)
+            Button("Save") {
+                savedWorkouts.save(name: saveName, exercises: preview?.exercises ?? [])
+            }
+            Button("Cancel", role: .cancel) { }
+        } message: {
+            Text("Saved workouts keep these exact exercises and sets. Using a name that already exists replaces it.")
+        }
+        .sheet(item: $activeGrialouSession, onDismiss: viewModel.creditCompletedGrialouSessions) { session in
+            GrialouActiveSessionView(session: session, store: grialouStore)
+        }
+    }
+
+    private var repRangeValue: String {
+        guard let style = viewModel.currentRepStyle else { return "As written" }
+        return "\(style.title) · \(style.rangeText)"
+    }
+
+    private var repRangeCaption: String {
+        switch RepSetting(rawValue: repSetting) ?? .auto {
+        case .auto: return "Changes each session: medium, heavy, light"
+        case .asWritten: return "Each exercise keeps its own reps"
+        default: return "Weighted exercises only"
+        }
+    }
+
+    /// Swaps one exercise in the preview, or drops it when there is no replacement.
+    private func replaceInPreview(_ exercise: Exercise, with replacement: Exercise?) {
+        guard var current = preview,
+              let index = current.exercises.firstIndex(where: { $0.id == exercise.id }) else { return }
+        if let replacement {
+            current.exercises[index] = replacement
+        } else {
+            current.exercises.remove(at: index)
+        }
+        setPreview(current.exercises)
+    }
+
+    /// Shows these exercises as today's workout, with superset partners side by side.
+    private func setPreview(_ exercises: [Exercise]) {
+        let arranged = supersetsOn ? SupersetPlanner.arrange(exercises).exercises : exercises
+        preview = (exercises: arranged, equipment: Set(arranged.map(\.equipment)))
+    }
+
+    /// "Superset 1 · A" for an exercise that is half of a pair.
+    private func supersetLabel(for exercise: Exercise, in pairs: [[String]]) -> String? {
+        guard let number = pairs.firstIndex(where: { $0.contains(exercise.id) }) else { return nil }
+        return "Superset \(number + 1) · \(pairs[number].first == exercise.id ? "A" : "B")"
+    }
+
+    private func previewAction(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: icon)
+                .font(.caption.weight(.medium))
+                .foregroundColor(AppTheme.primaryNavy)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 10)
+                .background(AppTheme.surfaceLight)
+                .cornerRadius(AppTheme.cornerRadiusMedium)
         }
     }
 
@@ -896,7 +1159,7 @@ struct LocationPickerSheet: View {
                         LocationRow(
                             location: location,
                             isSelected: viewModel.profile.location == location,
-                            equipmentCount: viewModel.profile.locationProfiles.first(where: { $0.location == location })?.equipment.count ?? location.defaultEquipment.count,
+                            equipmentCount: equipmentCount(for: location),
                             onTap: {
                                 viewModel.changeLocation(to: location)
                                 dismiss()
@@ -914,27 +1177,35 @@ struct LocationPickerSheet: View {
                         LocationRow(
                             location: location,
                             isSelected: viewModel.profile.location == location,
-                            equipmentCount: location.defaultEquipment.count,
+                            equipmentCount: equipmentCount(for: location),
                             onTap: {
                                 viewModel.changeLocation(to: location)
                                 dismiss()
                             },
-                            onEditEquipment: nil
+                            onEditEquipment: {
+                                selectedLocation = location
+                                showEquipmentEditor = true
+                            }
                         )
                     }
                 }
                 
                 Section("Other") {
-                    LocationRow(
-                        location: .gym,
-                        isSelected: viewModel.profile.location == .gym,
-                        equipmentCount: Equipment.allCases.count,
-                        onTap: {
-                            viewModel.changeLocation(to: .gym)
-                            dismiss()
-                        },
-                        onEditEquipment: nil
-                    )
+                    ForEach([WorkoutLocation.gym, .outdoors]) { location in
+                        LocationRow(
+                            location: location,
+                            isSelected: viewModel.profile.location == location,
+                            equipmentCount: equipmentCount(for: location),
+                            onTap: {
+                                viewModel.changeLocation(to: location)
+                                dismiss()
+                            },
+                            onEditEquipment: {
+                                selectedLocation = location
+                                showEquipmentEditor = true
+                            }
+                        )
+                    }
                 }
             }
             .navigationTitle("Select Location")
@@ -950,6 +1221,13 @@ struct LocationPickerSheet: View {
                 }
             }
         }
+    }
+}
+
+private extension LocationPickerSheet {
+    func equipmentCount(for location: WorkoutLocation) -> Int {
+        viewModel.profile.locationProfiles.first(where: { $0.location == location })?.equipment.count
+            ?? location.defaultEquipment.count
     }
 }
 
@@ -1110,6 +1388,13 @@ struct QuickActionsGrid: View {
     @State private var showCheckIn = false
     @State private var showHealthData = false
     @State private var showGrialou = false
+    @ObservedObject private var nutrition = NutritionStore.shared
+
+    private var mealSubtitle: String {
+        let eaten = Int(nutrition.totals(on: Date()).calories.rounded())
+        guard eaten > 0 else { return "Track nutrition" }
+        return "\(eaten) of \(Int(viewModel.nutritionTargets().calories)) kcal"
+    }
     
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -1138,9 +1423,9 @@ struct QuickActionsGrid: View {
                 QuickActionCard(
                     icon: "fork.knife",
                     title: "Log Meal",
-                    subtitle: "Track nutrition",
+                    subtitle: mealSubtitle,
                     color: .green,
-                    action: { viewModel.selectedTab = 1 }
+                    action: { viewModel.selectedTab = 2 }
                 )
                 
                 QuickActionCard(
@@ -1148,7 +1433,7 @@ struct QuickActionsGrid: View {
                     title: "Progress",
                     subtitle: "View stats",
                     color: .blue,
-                    action: { viewModel.selectedTab = 2 }
+                    action: { viewModel.selectedTab = 3 }
                 )
                 
                 QuickActionCard(
@@ -1167,7 +1452,7 @@ struct QuickActionsGrid: View {
         .sheet(isPresented: $showHealthData) {
             HealthDataView()
         }
-        .sheet(isPresented: $showGrialou) {
+        .sheet(isPresented: $showGrialou, onDismiss: viewModel.creditCompletedGrialouSessions) {
             GrialouHomeView()
         }
     }
@@ -1257,6 +1542,205 @@ struct DailyTipCard: View {
                 endPoint: .bottomTrailing
             )
         )
+        .cornerRadius(AppTheme.cornerRadiusMedium)
+        .padding(.horizontal)
+    }
+}
+
+// MARK: - Body Metrics Card
+struct BodyMetricsCard: View {
+    @EnvironmentObject var viewModel: AppViewModel
+    @StateObject private var healthKit = HealthKitManager.shared
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Image(systemName: "heart.text.square.fill")
+                    .foregroundColor(AppTheme.primaryNavy)
+                Text("Today's Body Metrics")
+                    .font(.headline)
+                Spacer()
+                if let lastRefresh = healthKit.lastRefreshDate {
+                    Text("Updated \(timeAgo(lastRefresh))")
+                        .font(.caption2)
+                        .foregroundColor(.secondary)
+                }
+            }
+
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+                MetricTile(
+                    label: "HRV",
+                    value: healthKit.latestHRV.map { "\(Int($0))" } ?? "—",
+                    unit: "ms",
+                    icon: "waveform.path.ecg",
+                    color: hrvColor(healthKit.latestHRV)
+                )
+                MetricTile(
+                    label: "Resting HR",
+                    value: healthKit.latestRestingHeartRate.map { "\(Int($0))" } ?? "—",
+                    unit: "bpm",
+                    icon: "heart.fill",
+                    color: rhrColor(healthKit.latestRestingHeartRate)
+                )
+                MetricTile(
+                    label: "Sleep",
+                    value: healthKit.latestSleepHours.map { String(format: "%.1f", $0) } ?? "—",
+                    unit: "hrs",
+                    icon: "moon.zzz.fill",
+                    color: sleepColor(healthKit.latestSleepHours)
+                )
+                MetricTile(
+                    label: "Weight",
+                    value: healthKit.latestWeight.map { String(format: "%.1f", $0) } ?? "—",
+                    unit: "lbs",
+                    icon: "scalemass.fill",
+                    color: AppTheme.primaryNavy
+                )
+            }
+        }
+        .padding()
+        .background(AppTheme.surfaceLight)
+        .cornerRadius(AppTheme.cornerRadiusMedium)
+        .padding(.horizontal)
+    }
+
+    // Color thresholds tuned for age 50+ baseline
+    private func hrvColor(_ hrv: Double?) -> Color {
+        guard let h = hrv else { return .gray }
+        if h < 30 { return .red }
+        if h < 45 { return .orange }
+        return .green
+    }
+
+    private func rhrColor(_ rhr: Double?) -> Color {
+        guard let r = rhr else { return .gray }
+        if r > 75 { return .red }
+        if r > 65 { return .orange }
+        return .green
+    }
+
+    private func sleepColor(_ hours: Double?) -> Color {
+        guard let h = hours else { return .gray }
+        if h < 6 { return .red }
+        if h < 7 { return .orange }
+        return .green
+    }
+
+    private func timeAgo(_ date: Date) -> String {
+        if Date().timeIntervalSince(date) < 60 { return "just now" }
+        let formatter = RelativeDateTimeFormatter()
+        formatter.unitsStyle = .abbreviated
+        return formatter.localizedString(for: date, relativeTo: Date())
+    }
+}
+
+// MARK: - Metric Tile
+struct MetricTile: View {
+    let label: String
+    let value: String
+    let unit: String
+    let icon: String
+    let color: Color
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 4) {
+                Image(systemName: icon)
+                    .font(.caption)
+                    .foregroundColor(color)
+                Text(label)
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(value)
+                    .font(.title2)
+                    .fontWeight(.semibold)
+                    .foregroundColor(color)
+                Text(unit)
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .background(Color.white)
+        .cornerRadius(10)
+    }
+}
+
+// MARK: - Readiness Reasoning View
+struct ReadinessReasoningView: View {
+    @EnvironmentObject var viewModel: AppViewModel
+    @State private var expanded = false
+
+    var reasoningBullets: [String] {
+        guard let assessment = viewModel.todaysReadinessAssessment else {
+            return ["Complete today's check-in for personalised readiness."]
+        }
+
+        var bullets: [String] = []
+
+        let score = assessment.checkIn.readinessScore
+        bullets.append("Subjective check-in score: \(Int(score))/100")
+
+        if let hrv = assessment.healthData?.hrv {
+            if hrv < 30 {
+                bullets.append("⚠️ HRV is low (\(Int(hrv))ms) — recovery is recommended")
+            } else if hrv < 45 {
+                bullets.append("HRV is below baseline (\(Int(hrv))ms) — moderate intensity")
+            } else {
+                bullets.append("✅ HRV looks strong (\(Int(hrv))ms)")
+            }
+        }
+
+        if let rhr = assessment.healthData?.restingHeartRate {
+            if rhr > 75 {
+                bullets.append("⚠️ Resting HR is elevated (\(Int(rhr)) bpm) — possible stress or illness")
+            } else {
+                bullets.append("✅ Resting HR is in normal range (\(Int(rhr)) bpm)")
+            }
+        }
+
+        if let sleep = assessment.healthData?.sleepHours {
+            if sleep < 6 {
+                bullets.append("⚠️ Short sleep last night (\(String(format: "%.1f", sleep)) hrs) — reduce intensity")
+            } else if sleep >= 7 {
+                bullets.append("✅ Adequate sleep (\(String(format: "%.1f", sleep)) hrs)")
+            }
+        }
+
+        bullets.append(contentsOf: assessment.warnings)
+
+        return bullets
+    }
+
+    var body: some View {
+        DisclosureGroup(
+            isExpanded: $expanded,
+            content: {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(reasoningBullets, id: \.self) { bullet in
+                        Text(bullet)
+                            .font(.subheadline)
+                            .foregroundColor(.primary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                .padding(.top, 8)
+            },
+            label: {
+                HStack {
+                    Image(systemName: "info.circle")
+                    Text("Why this readiness?")
+                        .font(.subheadline)
+                        .fontWeight(.medium)
+                }
+                .foregroundColor(AppTheme.primaryNavy)
+            }
+        )
+        .padding()
+        .background(AppTheme.surfaceLight)
         .cornerRadius(AppTheme.cornerRadiusMedium)
         .padding(.horizontal)
     }

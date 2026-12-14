@@ -73,7 +73,7 @@ struct ExternalWorkout: Identifiable {
 class HealthKitManager: ObservableObject {
     static let shared = HealthKitManager()
     
-    private let healthStore = HKHealthStore()
+    let healthStore = HKHealthStore()
     
     @Published var isAuthorized = false
     @Published var authorizationError: String?
@@ -82,6 +82,7 @@ class HealthKitManager: ObservableObject {
     @Published var latestSleepHours: Double?
     @Published var latestRestingHeartRate: Double?
     @Published var latestHRV: Double?
+    @Published var lastRefreshDate: Date?
     @Published var todaySteps: Int?
     @Published var latestWeight: Double?
     @Published var latestBodyFat: Double?
@@ -183,6 +184,20 @@ class HealthKitManager: ObservableObject {
         }
     }
     
+    /// Returns true if the user has been prompted for HealthKit permission at
+    /// least once for any of the write types we care about. We can only inspect
+    /// SHARE/WRITE status (iOS hides READ status for privacy). If status is
+    /// `.notDetermined` for ALL write types, the user has never been prompted.
+    func hasRequestedAuthorization() -> Bool {
+        guard isHealthKitAvailable else { return false }
+        for type in writeTypes {
+            if healthStore.authorizationStatus(for: type) != .notDetermined {
+                return true
+            }
+        }
+        return false
+    }
+    
     // MARK: - Fetch All Data
     func fetchAllData() async {
         await fetchSleepData()
@@ -191,6 +206,7 @@ class HealthKitManager: ObservableObject {
         await fetchSteps()
         await fetchWeight()
         await fetchExternalWorkouts()
+        lastRefreshDate = Date()
     }
     
     // MARK: - Fetch External Workouts (runs, etc. from Garmin, Apple Watch, etc.)
