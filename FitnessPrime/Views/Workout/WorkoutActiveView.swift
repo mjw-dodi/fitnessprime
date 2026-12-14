@@ -555,7 +555,7 @@ struct SetLogCard: View {
                 ) { pacedReps, tutSeconds, avgTempo in
                     completeWithPacer(index: nextIndex, reps: pacedReps, tut: tutSeconds, tempo: avgTempo)
                 }
-                .id(sets[nextIndex].id)
+                .id("\(exercise.id)-\(nextIndex)")
             }
 
             ForEach(Array(sets.enumerated()), id: \.element.id) { index, set in
