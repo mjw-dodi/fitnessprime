@@ -343,10 +343,8 @@ final class OuraService: NSObject, ObservableObject {
             let todayStr = OuraSnapshot.dayString(for: now)
             let latestReadiness = readinessResp?.data.last(where: { $0.day == todayStr })
             let latestDailySleep = dailySleepResp?.data.last(where: { $0.day == todayStr })
-            // Prefer primary long_sleep period for today's HRV, RHR, and sleep stage durations
-            let todaysSleepPeriods = sleepResp?.data.filter { $0.day == todayStr } ?? []
-            let latestSleepPeriod = todaysSleepPeriods.last(where: { $0.type == "long_sleep" })
-                ?? todaysSleepPeriods.last
+            // Use only today's primary overnight long_sleep period (ignore naps/rest periods)
+            let latestSleepPeriod = sleepResp?.data.last(where: { $0.day == todayStr && $0.type == "long_sleep" })
             let latestActivity = activityResp?.data.last(where: { $0.day == todayStr })
             let workouts = (workoutResp?.data ?? []).map {
                 OuraWorkout(
