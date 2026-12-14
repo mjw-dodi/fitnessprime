@@ -24,7 +24,10 @@ final class RepMotionTracker: ObservableObject {
     }()
 
     // Signal state (accessed on MainActor while active)
-    private var motionAxis: (x: Double, y: Double, z: Double)?
+    private var verticalEnergy: Double = 0
+    private var horizontalEnergy: Double = 0
+    private var horizAxisX: Double = 0
+    private var horizAxisY: Double = 0
     private var filteredAccel: Double = 0
     private var axisVelocity: Double = 0
     private var currentRepPeakVelocity: Double = 0
@@ -85,7 +88,10 @@ final class RepMotionTracker: ObservableObject {
         averageTempoSeconds = nil
         velocityLossPercent = nil
         estimatedRIR = nil
-        motionAxis = nil
+        verticalEnergy = 0
+        horizontalEnergy = 0
+        horizAxisX = 0
+        horizAxisY = 0
         filteredAccel = 0
         axisVelocity = 0
         currentRepPeakVelocity = 0
@@ -109,20 +115,31 @@ final class RepMotionTracker: ObservableObject {
         Task { @MainActor in
             guard self.isTracking else { return }
 
-            if self.motionAxis == nil {
-                let horiz = hypot(wx, wy)
-                let total = hypot(horiz, wz)
-                if total > self.concentricThresholdG {
-                    if abs(wz) >= horiz {
-                        self.motionAxis = (0, 0, 1)
-                    } else if horiz > 0 {
-                        self.motionAxis = (wx / horiz, wy / horiz, 0)
-                    }
+            // Continuously track vertical vs. horizontal movement energy so a brief sideways
+            // setup reach cannot lock out a subsequent vertical set (and vice versa).
+            let horizSq = wx * wx + wy * wy
+            self.verticalEnergy = 0.98 * self.verticalEnergy + 0.02 * (wz * wz)
+            self.horizontalEnergy = 0.98 * self.horizontalEnergy + 0.02 * horizSq
+
+            let horizMag = sqrt(horizSq)
+            if horizMag > 0.12 {
+                if hypot(self.horizAxisX, self.horizAxisY) < 1e-6 {
+                    self.horizAxisX = wx
+                    self.horizAxisY = wy
+                } else {
+                    let sign = (wx * self.horizAxisX + wy * self.horizAxisY) >= 0 ? 1.0 : -1.0
+                    self.horizAxisX = 0.95 * self.horizAxisX + 0.05 * sign * wx
+                    self.horizAxisY = 0.95 * self.horizAxisY + 0.05 * sign * wy
                 }
             }
 
-            let axis = self.motionAxis ?? (0, 0, 1)
-            let axisG = wx * axis.x + wy * axis.y + wz * axis.z
+            let axisG: Double
+            if self.verticalEnergy >= self.horizontalEnergy {
+                axisG = wz
+            } else {
+                let axisLen = hypot(self.horizAxisX, self.horizAxisY)
+                axisG = axisLen > 1e-6 ? (wx * self.horizAxisX + wy * self.horizAxisY) / axisLen : wz
+            }
 
             // Exponential low-pass filter to reject high-frequency jitter
             self.filteredAccel = 0.25 * axisG + 0.75 * self.filteredAccel
