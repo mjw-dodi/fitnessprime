@@ -428,7 +428,7 @@ class AppViewModel: ObservableObject {
             checkIn: checkIn,
             healthData: healthDataSnapshot,
             garminData: nil,
-            ouraData: oura.useInReadiness ? oura.latestSnapshot : nil,
+            ouraData: oura.useInReadiness ? oura.todaysSnapshot : nil,
             bloodMarkers: bloodTestResults,
             medications: medications
         )

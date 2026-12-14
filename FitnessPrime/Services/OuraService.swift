@@ -53,6 +53,16 @@ struct OuraSnapshot: Codable, Equatable {
         readinessScore != nil || sleepScore != nil || activityScore != nil
             || averageHRV != nil || lowestHeartRate != nil || sleepHours != nil
     }
+
+    var isFromToday: Bool {
+        guard let day else { return false }
+        return day == Self.dayString(for: Date())
+    }
+
+    static func dayString(for date: Date) -> String {
+        let comps = Calendar.current.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", comps.year ?? 0, comps.month ?? 0, comps.day ?? 0)
+    }
 }
 
 // MARK: - Oura API v2 Service
@@ -72,6 +82,9 @@ final class OuraService: NSObject, ObservableObject {
     @Published private(set) var isBusy = false
     @Published private(set) var lastSyncDate: Date?
     @Published private(set) var latestSnapshot: OuraSnapshot?
+    var todaysSnapshot: OuraSnapshot? {
+        latestSnapshot?.isFromToday == true ? latestSnapshot : nil
+    }
     @Published var message: String?
     @Published var useInReadiness: Bool {
         didSet { UserDefaults.standard.set(useInReadiness, forKey: Keys.useInReadiness) }
@@ -308,14 +321,14 @@ final class OuraService: NSObject, ObservableObject {
             let (readinessResp, dailySleepResp, sleepResp, activityResp, workoutResp) =
                 await (readinessTask, dailySleepTask, sleepPeriodsTask, activityTask, workoutTask)
 
-            let latestReadiness = readinessResp?.data.sorted { $0.day < $1.day }.last
-            let latestDailySleep = dailySleepResp?.data.sorted { $0.day < $1.day }.last
-            // Prefer primary long_sleep period for HRV, RHR, and sleep stage durations
-            let latestSleepPeriod = sleepResp?.data
-                .sorted { $0.day < $1.day }
-                .last(where: { $0.type == "long_sleep" })
-                ?? sleepResp?.data.sorted { $0.day < $1.day }.last
-            let latestActivity = activityResp?.data.sorted { $0.day < $1.day }.last
+            let todayStr = OuraSnapshot.dayString(for: now)
+            let latestReadiness = readinessResp?.data.last(where: { $0.day == todayStr })
+            let latestDailySleep = dailySleepResp?.data.last(where: { $0.day == todayStr })
+            // Prefer primary long_sleep period for today's HRV, RHR, and sleep stage durations
+            let todaysSleepPeriods = sleepResp?.data.filter { $0.day == todayStr } ?? []
+            let latestSleepPeriod = todaysSleepPeriods.last(where: { $0.type == "long_sleep" })
+                ?? todaysSleepPeriods.last
+            let latestActivity = activityResp?.data.last(where: { $0.day == todayStr })
             let workouts = (workoutResp?.data ?? []).map {
                 OuraWorkout(
                     id: $0.id,
@@ -331,7 +344,7 @@ final class OuraService: NSObject, ObservableObject {
 
             let snapshot = OuraSnapshot(
                 fetchedAt: now,
-                day: latestReadiness?.day ?? latestDailySleep?.day ?? latestActivity?.day,
+                day: latestReadiness?.day ?? latestDailySleep?.day ?? latestSleepPeriod?.day ?? latestActivity?.day,
                 readinessScore: latestReadiness?.score,
                 temperatureDeviation: latestReadiness?.temperature_deviation,
                 hrvBalanceContributor: latestReadiness?.contributors?.hrv_balance,

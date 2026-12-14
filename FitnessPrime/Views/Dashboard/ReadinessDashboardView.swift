@@ -1560,15 +1560,15 @@ struct BodyMetricsCard: View {
     @ObservedObject private var oura = OuraService.shared
 
     private var effectiveHRV: Double? {
-        oura.latestSnapshot?.averageHRV ?? healthKit.latestHRV
+        oura.todaysSnapshot?.averageHRV ?? healthKit.latestHRV
     }
 
     private var effectiveRHR: Double? {
-        oura.latestSnapshot?.lowestHeartRate ?? healthKit.latestRestingHeartRate
+        oura.todaysSnapshot?.lowestHeartRate ?? healthKit.latestRestingHeartRate
     }
 
     private var effectiveSleep: Double? {
-        oura.latestSnapshot?.sleepHours ?? healthKit.latestSleepHours
+        oura.todaysSnapshot?.sleepHours ?? healthKit.latestSleepHours
     }
 
     private var lastRefresh: Date? {
@@ -1599,7 +1599,7 @@ struct BodyMetricsCard: View {
                 }
             }
 
-            if oura.isConnected, let snap = oura.latestSnapshot,
+            if oura.isConnected, let snap = oura.todaysSnapshot,
                (snap.readinessScore != nil || snap.sleepScore != nil || snap.activityScore != nil) {
                 HStack(spacing: 8) {
                     if let readiness = snap.readinessScore {

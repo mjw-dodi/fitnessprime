@@ -912,10 +912,10 @@ struct HealthKitContextBanner: View {
     @StateObject private var healthKit = HealthKitManager.shared
     @ObservedObject private var oura = OuraService.shared
 
-    private var hrv: Double? { oura.latestSnapshot?.averageHRV ?? healthKit.latestHRV }
-    private var rhr: Double? { oura.latestSnapshot?.lowestHeartRate ?? healthKit.latestRestingHeartRate }
-    private var sleep: Double? { oura.latestSnapshot?.sleepHours ?? healthKit.latestSleepHours }
-    private var ouraReadiness: Int? { oura.latestSnapshot?.readinessScore }
+    private var hrv: Double? { oura.todaysSnapshot?.averageHRV ?? healthKit.latestHRV }
+    private var rhr: Double? { oura.todaysSnapshot?.lowestHeartRate ?? healthKit.latestRestingHeartRate }
+    private var sleep: Double? { oura.todaysSnapshot?.sleepHours ?? healthKit.latestSleepHours }
+    private var ouraReadiness: Int? { oura.todaysSnapshot?.readinessScore }
 
     var hasData: Bool {
         hrv != nil || rhr != nil || sleep != nil || ouraReadiness != nil

@@ -405,7 +405,7 @@ struct ReadinessAssessment {
         self.checkIn = checkIn
         self.healthData = healthData
         self.garminData = garminData
-        self.ouraData = ouraData
+        self.ouraData = ouraData?.isFromToday == true ? ouraData : nil
         self.bloodMarkers = bloodMarkers
         self.medications = medications
     }
