@@ -666,6 +666,7 @@ struct SetLogCard: View {
         updated[index].reps = max(1, reps)
         updated[index].timeUnderTension = tut
         updated[index].tempoSeconds = tempo
+        updated[index].velocityLossPercent = nil
         updated[index].done = true
         log.update(updated, for: exercise)
         log.noteDone(exerciseId: exercise.id, setId: updated[index].id)
@@ -680,7 +681,12 @@ struct SetLogCard: View {
     private func toggleDone(_ index: Int) {
         var updated = sets
         updated[index].done.toggle()
-        if !updated[index].done { updated[index].rir = nil }
+        if !updated[index].done {
+            updated[index].rir = nil
+            updated[index].tempoSeconds = nil
+            updated[index].velocityLossPercent = nil
+            updated[index].timeUnderTension = nil
+        }
         log.update(updated, for: exercise)
         if updated[index].done { log.noteDone(exerciseId: exercise.id, setId: updated[index].id) }
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
