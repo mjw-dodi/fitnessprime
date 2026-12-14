@@ -161,7 +161,7 @@ final class OuraService: NSObject, ObservableObject {
                 message = problem == "access_denied" ? "Oura access was declined." : "Oura said: \(problem)"
                 return
             }
-            if let returnedState = items.first(where: { $0.name == "state" })?.value, returnedState != state {
+            guard items.first(where: { $0.name == "state" })?.value == state else {
                 message = "Oura sign-in state mismatch. Please try again."
                 return
             }
