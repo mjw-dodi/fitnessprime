@@ -200,14 +200,18 @@ struct TempoPacerView: View {
                 }
 
                 Button {
-                    finishSet(elapsed: elapsed)
+                    if reps > 0 {
+                        finishSet(elapsed: elapsed)
+                    } else {
+                        cancelSet()
+                    }
                 } label: {
-                    Label("Done", systemImage: "checkmark")
+                    Label(reps > 0 ? "Done" : "Cancel", systemImage: reps > 0 ? "checkmark" : "xmark")
                         .font(.caption.weight(.semibold))
                         .foregroundColor(.white)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 8)
-                        .background(AppTheme.success)
+                        .background(reps > 0 ? AppTheme.success : AppTheme.textSecondary)
                         .cornerRadius(8)
                 }
                 .buttonStyle(.plain)
@@ -261,10 +265,22 @@ struct TempoPacerView: View {
         isRunning = true
     }
 
+    private func cancelSet() {
+        isRunning = false
+        startedAt = nil
+        reps = 0
+        lastPhaseIndex = -1
+        lastCompletedCycle = 0
+    }
+
     private func finishSet(elapsed: TimeInterval) {
+        guard reps > 0 else {
+            cancelSet()
+            return
+        }
         let tut = max(1, Int(elapsed.rounded()))
-        let finalReps = reps > 0 ? reps : targetReps
-        let avgTempo = finalReps > 0 ? ((Double(tut) / Double(finalReps)) * 10).rounded() / 10 : nil
+        let finalReps = reps
+        let avgTempo = ((Double(tut) / Double(finalReps)) * 10).rounded() / 10
         isRunning = false
         startedAt = nil
         onFinishSet(finalReps, tut, avgTempo)
