@@ -1,0 +1,933 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		B001 /* FitnessPrimeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F001 /* FitnessPrimeApp.swift */; };
+		B002 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F002 /* ContentView.swift */; };
+		B003 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = F003 /* Models.swift */; };
+		B004 /* ExerciseDatabase.swift in Sources */ = {isa = PBXBuildFile; fileRef = F004 /* ExerciseDatabase.swift */; };
+		B005 /* FoodDatabase.swift in Sources */ = {isa = PBXBuildFile; fileRef = F005 /* FoodDatabase.swift */; };
+		B007 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = F007 /* Theme.swift */; };
+		B008 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F008 /* OnboardingView.swift */; };
+		B009 /* ReadinessDashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F009 /* ReadinessDashboardView.swift */; };
+		B010 /* WorkoutActiveView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F010 /* WorkoutActiveView.swift */; };
+		C0AC001F2FF000000000C001 /* WorkoutExtrasView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0AC00202FF000000000C001 /* WorkoutExtrasView.swift */; };
+		B011 /* NutritionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F011 /* NutritionView.swift */; };
+		C0AC00112FF000000000C001 /* AddFoodSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0AC00122FF000000000C001 /* AddFoodSheet.swift */; };
+		B012 /* ProgressView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F012 /* ProgressView.swift */; };
+		B013 /* BadgesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F013 /* BadgesView.swift */; };
+		C0AC00012FF000000000C001 /* CoachQuiz.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0AC00032FF000000000C001 /* CoachQuiz.swift */; };
+		C0AC00052FF000000000C001 /* WorkoutEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0AC00062FF000000000C001 /* WorkoutEngine.swift */; };
+		C0AC00072FF000000000C001 /* ExerciseLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0AC00082FF000000000C001 /* ExerciseLog.swift */; };
+		C0AC00092FF000000000C001 /* WeeklyPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0AC000A2FF000000000C001 /* WeeklyPlan.swift */; };
+		C0AC001D2FF000000000C001 /* WorkoutExtras.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0AC001E2FF000000000C001 /* WorkoutExtras.swift */; };
+		C0AC00212FF000000000C001 /* RepScheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0AC00222FF000000000C001 /* RepScheme.swift */; };
+		C0AC00172FF000000000C001 /* LabResults.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0AC00182FF000000000C001 /* LabResults.swift */; };
+		C0AC00132FF000000000C001 /* MuscleRecovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0AC00142FF000000000C001 /* MuscleRecovery.swift */; };
+		C0AC000F2FF000000000C001 /* NutritionLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0AC00102FF000000000C001 /* NutritionLog.swift */; };
+		C0AC000D2FF000000000C001 /* FoodCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0AC000E2FF000000000C001 /* FoodCatalog.swift */; };
+		C0AC000B2FF000000000C001 /* WeekPlanCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0AC000C2FF000000000C001 /* WeekPlanCard.swift */; };
+		C0AC00022FF000000000C001 /* CoachQuizView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0AC00042FF000000000C001 /* CoachQuizView.swift */; };
+		C0AC00152FF000000000C001 /* StrengthView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0AC00162FF000000000C001 /* StrengthView.swift */; };
+		B014 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F014 /* SettingsView.swift */; };
+		C0AC00252FF000000000C001 /* StravaView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0AC00262FF000000000C001 /* StravaView.swift */; };
+		B015 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F015 /* Assets.xcassets */; };
+		B016 /* TrainingMethodology.swift in Sources */ = {isa = PBXBuildFile; fileRef = F016 /* TrainingMethodology.swift */; };
+		B017 /* DailyCheckIn.swift in Sources */ = {isa = PBXBuildFile; fileRef = F017 /* DailyCheckIn.swift */; };
+		B019 /* HealthDataView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F019 /* HealthDataView.swift */; };
+		C0AC001B2FF000000000C001 /* BodyLabsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0AC001C2FF000000000C001 /* BodyLabsView.swift */; };
+		B020 /* HealthKitManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = F020 /* HealthKitManager.swift */; };
+		C0AC00192FF000000000C001 /* HealthKitBodyLabs.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0AC001A2FF000000000C001 /* HealthKitBodyLabs.swift */; };
+		C0AC00232FF000000000C001 /* StravaService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0AC00242FF000000000C001 /* StravaService.swift */; };
+		C0AC00272FF000000000C001 /* WatchBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0AC00282FF000000000C001 /* WatchBridge.swift */; };
+		B021 /* HealthKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F021 /* HealthKit.framework */; };
+		B023 /* FlowLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = F023 /* FlowLayout.swift */; };
+		B024 /* QuickCues.swift in Sources */ = {isa = PBXBuildFile; fileRef = F024 /* QuickCues.swift */; };
+		B025 /* ExerciseAnimations.swift in Sources */ = {isa = PBXBuildFile; fileRef = F025 /* ExerciseAnimations.swift */; };
+		FD87CEAE2FC505BA009FD977 /* ExerciseImageMapping.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD87CEAD2FC505BA009FD977 /* ExerciseImageMapping.swift */; };
+		FD87CEB02FC505F9009FD977 /* ExerciseImageViewer.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD87CEAF2FC505F9009FD977 /* ExerciseImageViewer.swift */; };
+		FD87CEB42FC54B65009FD977 /* MarathonModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD87CEB22FC54B65009FD977 /* MarathonModels.swift */; };
+		FD87CEB52FC54B65009FD977 /* GallowayPlanGenerator.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD87CEB12FC54B65009FD977 /* GallowayPlanGenerator.swift */; };
+		FD87CEB72FC54B8E009FD977 /* MarathonViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD87CEB62FC54B8E009FD977 /* MarathonViewModel.swift */; };
+		FD87CEBF2FC54BC3009FD977 /* TodayRunCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD87CEBB2FC54BC3009FD977 /* TodayRunCard.swift */; };
+		FD87CEC02FC54BC3009FD977 /* AdherenceCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD87CEB82FC54BC3009FD977 /* AdherenceCard.swift */; };
+		FD87CEC12FC54BC3009FD977 /* WeekCalendarCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD87CEBD2FC54BC3009FD977 /* WeekCalendarCard.swift */; };
+		FD87CEC22FC54BC3009FD977 /* MarathonSetupSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD87CEB92FC54BC3009FD977 /* MarathonSetupSheet.swift */; };
+		FD87CEC32FC54BC3009FD977 /* TrainingTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD87CEBC2FC54BC3009FD977 /* TrainingTabView.swift */; };
+		FD87CEC42FC54BC3009FD977 /* RaceCountdownCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD87CEBA2FC54BC3009FD977 /* RaceCountdownCard.swift */; };
+		FDFC9C352F946D8100112DBD /* AppViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDFC9C342F946D8100112DBD /* AppViewModel.swift */; };
+		FDFC9C372F946FB300112DBD /* DailyCheckInView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDFC9C362F946FB300112DBD /* DailyCheckInView.swift */; };
+		FDFC9C3C2F94734900112DBD /* GrialouWorkoutLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDFC9C3A2F94734900112DBD /* GrialouWorkoutLog.swift */; };
+		FDFC9C3D2F94734900112DBD /* GrialouWorkouts.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDFC9C3B2F94734900112DBD /* GrialouWorkouts.swift */; };
+		FDFC9C402F94753E00112DBD /* GrialouRoutineViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDFC9C3F2F94753E00112DBD /* GrialouRoutineViews.swift */; };
+		C0AC00312FF000000000C001 /* WatchLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0AC00302FF000000000C001 /* WatchLink.swift */; };
+		C0AC00322FF000000000C001 /* WatchLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0AC00302FF000000000C001 /* WatchLink.swift */; };
+		C0AC00372FF000000000C001 /* FitnessPrimeWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0AC00332FF000000000C001 /* FitnessPrimeWatchApp.swift */; };
+		C0AC00382FF000000000C001 /* WatchModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0AC00342FF000000000C001 /* WatchModel.swift */; };
+		C0AC00392FF000000000C001 /* WorkoutRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0AC00352FF000000000C001 /* WorkoutRecorder.swift */; };
+		C0AC003A2FF000000000C001 /* WatchViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0AC00362FF000000000C001 /* WatchViews.swift */; };
+		C0AC003C2FF000000000C001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C0AC003B2FF000000000C001 /* Assets.xcassets */; };
+		C0AC00402FF000000000C001 /* FitnessPrimeWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = C0AC003F2FF000000000C001 /* FitnessPrimeWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		C0AC004B2FF000000000C001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = PR01 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C0AC00472FF000000000C001;
+			remoteInfo = FitnessPrimeWatch;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		C0AC00462FF000000000C001 /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				C0AC00402FF000000000C001 /* FitnessPrimeWatch.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		F000 /* FitnessPrime.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = FitnessPrime.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		F001 /* FitnessPrimeApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FitnessPrimeApp.swift; sourceTree = "<group>"; };
+		F002 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		F003 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		F004 /* ExerciseDatabase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExerciseDatabase.swift; sourceTree = "<group>"; };
+		F005 /* FoodDatabase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoodDatabase.swift; sourceTree = "<group>"; };
+		F007 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		F008 /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
+		F009 /* ReadinessDashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadinessDashboardView.swift; sourceTree = "<group>"; };
+		F010 /* WorkoutActiveView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutActiveView.swift; sourceTree = "<group>"; };
+		C0AC00202FF000000000C001 /* WorkoutExtrasView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutExtrasView.swift; sourceTree = "<group>"; };
+		F011 /* NutritionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NutritionView.swift; sourceTree = "<group>"; };
+		C0AC00122FF000000000C001 /* AddFoodSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddFoodSheet.swift; sourceTree = "<group>"; };
+		F012 /* ProgressView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressView.swift; sourceTree = "<group>"; };
+		F013 /* BadgesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BadgesView.swift; sourceTree = "<group>"; };
+		C0AC00032FF000000000C001 /* CoachQuiz.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachQuiz.swift; sourceTree = "<group>"; };
+		C0AC00062FF000000000C001 /* WorkoutEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutEngine.swift; sourceTree = "<group>"; };
+		C0AC00082FF000000000C001 /* ExerciseLog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExerciseLog.swift; sourceTree = "<group>"; };
+		C0AC000A2FF000000000C001 /* WeeklyPlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeeklyPlan.swift; sourceTree = "<group>"; };
+		C0AC001E2FF000000000C001 /* WorkoutExtras.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutExtras.swift; sourceTree = "<group>"; };
+		C0AC00222FF000000000C001 /* RepScheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RepScheme.swift; sourceTree = "<group>"; };
+		C0AC00182FF000000000C001 /* LabResults.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LabResults.swift; sourceTree = "<group>"; };
+		C0AC00142FF000000000C001 /* MuscleRecovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MuscleRecovery.swift; sourceTree = "<group>"; };
+		C0AC00102FF000000000C001 /* NutritionLog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NutritionLog.swift; sourceTree = "<group>"; };
+		C0AC000E2FF000000000C001 /* FoodCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoodCatalog.swift; sourceTree = "<group>"; };
+		C0AC000C2FF000000000C001 /* WeekPlanCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeekPlanCard.swift; sourceTree = "<group>"; };
+		C0AC00042FF000000000C001 /* CoachQuizView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachQuizView.swift; sourceTree = "<group>"; };
+		C0AC00162FF000000000C001 /* StrengthView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StrengthView.swift; sourceTree = "<group>"; };
+		F014 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		C0AC00262FF000000000C001 /* StravaView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StravaView.swift; sourceTree = "<group>"; };
+		F015 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		F016 /* TrainingMethodology.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainingMethodology.swift; sourceTree = "<group>"; };
+		F017 /* DailyCheckIn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyCheckIn.swift; sourceTree = "<group>"; };
+		F019 /* HealthDataView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthDataView.swift; sourceTree = "<group>"; };
+		C0AC001C2FF000000000C001 /* BodyLabsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BodyLabsView.swift; sourceTree = "<group>"; };
+		F020 /* HealthKitManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthKitManager.swift; sourceTree = "<group>"; };
+		C0AC001A2FF000000000C001 /* HealthKitBodyLabs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthKitBodyLabs.swift; sourceTree = "<group>"; };
+		C0AC00242FF000000000C001 /* StravaService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StravaService.swift; sourceTree = "<group>"; };
+		C0AC00282FF000000000C001 /* WatchBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchBridge.swift; sourceTree = "<group>"; };
+		F021 /* HealthKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = HealthKit.framework; path = System/Library/Frameworks/HealthKit.framework; sourceTree = SDKROOT; };
+		F023 /* FlowLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlowLayout.swift; sourceTree = "<group>"; };
+		F024 /* QuickCues.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickCues.swift; sourceTree = "<group>"; };
+		F025 /* ExerciseAnimations.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExerciseAnimations.swift; sourceTree = "<group>"; };
+		F099 /* FitnessPrime.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = FitnessPrime.entitlements; sourceTree = "<group>"; };
+		FD87CEAD2FC505BA009FD977 /* ExerciseImageMapping.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExerciseImageMapping.swift; sourceTree = "<group>"; };
+		FD87CEAF2FC505F9009FD977 /* ExerciseImageViewer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExerciseImageViewer.swift; sourceTree = "<group>"; };
+		FD87CEB12FC54B65009FD977 /* GallowayPlanGenerator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GallowayPlanGenerator.swift; sourceTree = "<group>"; };
+		FD87CEB22FC54B65009FD977 /* MarathonModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarathonModels.swift; sourceTree = "<group>"; };
+		FD87CEB62FC54B8E009FD977 /* MarathonViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarathonViewModel.swift; sourceTree = "<group>"; };
+		FD87CEB82FC54BC3009FD977 /* AdherenceCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdherenceCard.swift; sourceTree = "<group>"; };
+		FD87CEB92FC54BC3009FD977 /* MarathonSetupSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarathonSetupSheet.swift; sourceTree = "<group>"; };
+		FD87CEBA2FC54BC3009FD977 /* RaceCountdownCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RaceCountdownCard.swift; sourceTree = "<group>"; };
+		FD87CEBB2FC54BC3009FD977 /* TodayRunCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayRunCard.swift; sourceTree = "<group>"; };
+		FD87CEBC2FC54BC3009FD977 /* TrainingTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainingTabView.swift; sourceTree = "<group>"; };
+		FD87CEBD2FC54BC3009FD977 /* WeekCalendarCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeekCalendarCard.swift; sourceTree = "<group>"; };
+		FDFC9C342F946D8100112DBD /* AppViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppViewModel.swift; sourceTree = "<group>"; };
+		FDFC9C362F946FB300112DBD /* DailyCheckInView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyCheckInView.swift; sourceTree = "<group>"; };
+		FDFC9C3A2F94734900112DBD /* GrialouWorkoutLog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GrialouWorkoutLog.swift; sourceTree = "<group>"; };
+		FDFC9C3B2F94734900112DBD /* GrialouWorkouts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GrialouWorkouts.swift; sourceTree = "<group>"; };
+		FDFC9C3F2F94753E00112DBD /* GrialouRoutineViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GrialouRoutineViews.swift; sourceTree = "<group>"; };
+		C0AC00302FF000000000C001 /* WatchLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchLink.swift; sourceTree = "<group>"; };
+		C0AC00332FF000000000C001 /* FitnessPrimeWatchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FitnessPrimeWatchApp.swift; sourceTree = "<group>"; };
+		C0AC00342FF000000000C001 /* WatchModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchModel.swift; sourceTree = "<group>"; };
+		C0AC00352FF000000000C001 /* WorkoutRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutRecorder.swift; sourceTree = "<group>"; };
+		C0AC00362FF000000000C001 /* WatchViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchViews.swift; sourceTree = "<group>"; };
+		C0AC003B2FF000000000C001 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		C0AC003D2FF000000000C001 /* FitnessPrimeWatch.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = FitnessPrimeWatch.entitlements; sourceTree = "<group>"; };
+		C0AC003E2FF000000000C001 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		C0AC003F2FF000000000C001 /* FitnessPrimeWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = FitnessPrimeWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		PH01 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B021 /* HealthKit.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C0AC00442FF000000000C001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		FD87CEB32FC54B65009FD977 /* Marathon */ = {
+			isa = PBXGroup;
+			children = (
+				FD87CEB12FC54B65009FD977 /* GallowayPlanGenerator.swift */,
+				FD87CEB22FC54B65009FD977 /* MarathonModels.swift */,
+			);
+			path = Marathon;
+			sourceTree = "<group>";
+		};
+		FD87CEBE2FC54BC3009FD977 /* Training */ = {
+			isa = PBXGroup;
+			children = (
+				FD87CEB82FC54BC3009FD977 /* AdherenceCard.swift */,
+				FD87CEB92FC54BC3009FD977 /* MarathonSetupSheet.swift */,
+				FD87CEBA2FC54BC3009FD977 /* RaceCountdownCard.swift */,
+				FD87CEBB2FC54BC3009FD977 /* TodayRunCard.swift */,
+				FD87CEBC2FC54BC3009FD977 /* TrainingTabView.swift */,
+				C0AC000C2FF000000000C001 /* WeekPlanCard.swift */,
+				FD87CEBD2FC54BC3009FD977 /* WeekCalendarCard.swift */,
+			);
+			path = Training;
+			sourceTree = "<group>";
+		};
+		FDFC9C382F94730400112DBD /* Grialou */ = {
+			isa = PBXGroup;
+			children = (
+				FDFC9C3F2F94753E00112DBD /* GrialouRoutineViews.swift */,
+				FDFC9C3A2F94734900112DBD /* GrialouWorkoutLog.swift */,
+				FDFC9C3B2F94734900112DBD /* GrialouWorkouts.swift */,
+			);
+			path = Grialou;
+			sourceTree = "<group>";
+		};
+		G000 = {
+			isa = PBXGroup;
+			children = (
+				G001 /* FitnessPrime */,
+				C0AC00412FF000000000C001 /* Shared */,
+				C0AC00422FF000000000C001 /* FitnessPrimeWatch */,
+				G002 /* Products */,
+				G090 /* Frameworks */,
+			);
+			sourceTree = "<group>";
+		};
+		G001 /* FitnessPrime */ = {
+			isa = PBXGroup;
+			children = (
+				F099 /* FitnessPrime.entitlements */,
+				F001 /* FitnessPrimeApp.swift */,
+				G010 /* Models */,
+				G020 /* ViewModels */,
+				G030 /* Views */,
+				G080 /* Services */,
+				G085 /* Utilities */,
+				G070 /* Extensions */,
+				G075 /* Resources */,
+			);
+			path = FitnessPrime;
+			sourceTree = "<group>";
+		};
+		G002 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				F000 /* FitnessPrime.app */,
+				C0AC003F2FF000000000C001 /* FitnessPrimeWatch.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		G010 /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				FD87CEB32FC54B65009FD977 /* Marathon */,
+				C0AC00032FF000000000C001 /* CoachQuiz.swift */,
+				C0AC00062FF000000000C001 /* WorkoutEngine.swift */,
+				C0AC00082FF000000000C001 /* ExerciseLog.swift */,
+				C0AC000A2FF000000000C001 /* WeeklyPlan.swift */,
+				C0AC001E2FF000000000C001 /* WorkoutExtras.swift */,
+				C0AC00222FF000000000C001 /* RepScheme.swift */,
+				C0AC00182FF000000000C001 /* LabResults.swift */,
+				C0AC00142FF000000000C001 /* MuscleRecovery.swift */,
+				C0AC00102FF000000000C001 /* NutritionLog.swift */,
+				C0AC000E2FF000000000C001 /* FoodCatalog.swift */,
+				FD87CEAD2FC505BA009FD977 /* ExerciseImageMapping.swift */,
+				FDFC9C382F94730400112DBD /* Grialou */,
+				F003 /* Models.swift */,
+				F004 /* ExerciseDatabase.swift */,
+				F005 /* FoodDatabase.swift */,
+				F016 /* TrainingMethodology.swift */,
+				F017 /* DailyCheckIn.swift */,
+				F024 /* QuickCues.swift */,
+			);
+			path = Models;
+			sourceTree = "<group>";
+		};
+		G020 /* ViewModels */ = {
+			isa = PBXGroup;
+			children = (
+				FD87CEB62FC54B8E009FD977 /* MarathonViewModel.swift */,
+				FDFC9C342F946D8100112DBD /* AppViewModel.swift */,
+			);
+			path = ViewModels;
+			sourceTree = "<group>";
+		};
+		G030 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				FD87CEBE2FC54BC3009FD977 /* Training */,
+				F002 /* ContentView.swift */,
+				G031 /* Onboarding */,
+				G032 /* Dashboard */,
+				G033 /* CheckIn */,
+				G034 /* Health */,
+				G035 /* Workout */,
+				G036 /* Nutrition */,
+				G037 /* Progress */,
+				G038 /* Settings */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		G031 /* Onboarding */ = {
+			isa = PBXGroup;
+			children = (
+				F008 /* OnboardingView.swift */,
+			);
+			path = Onboarding;
+			sourceTree = "<group>";
+		};
+		G032 /* Dashboard */ = {
+			isa = PBXGroup;
+			children = (
+				F009 /* ReadinessDashboardView.swift */,
+			);
+			path = Dashboard;
+			sourceTree = "<group>";
+		};
+		G033 /* CheckIn */ = {
+			isa = PBXGroup;
+			children = (
+				FDFC9C362F946FB300112DBD /* DailyCheckInView.swift */,
+			);
+			path = CheckIn;
+			sourceTree = "<group>";
+		};
+		G034 /* Health */ = {
+			isa = PBXGroup;
+			children = (
+				F019 /* HealthDataView.swift */,
+				C0AC001C2FF000000000C001 /* BodyLabsView.swift */,
+			);
+			path = Health;
+			sourceTree = "<group>";
+		};
+		G035 /* Workout */ = {
+			isa = PBXGroup;
+			children = (
+				FD87CEAF2FC505F9009FD977 /* ExerciseImageViewer.swift */,
+				F010 /* WorkoutActiveView.swift */,
+				C0AC00202FF000000000C001 /* WorkoutExtrasView.swift */,
+				F025 /* ExerciseAnimations.swift */,
+			);
+			path = Workout;
+			sourceTree = "<group>";
+		};
+		G036 /* Nutrition */ = {
+			isa = PBXGroup;
+			children = (
+				F011 /* NutritionView.swift */,
+				C0AC00122FF000000000C001 /* AddFoodSheet.swift */,
+			);
+			path = Nutrition;
+			sourceTree = "<group>";
+		};
+		G037 /* Progress */ = {
+			isa = PBXGroup;
+			children = (
+				F012 /* ProgressView.swift */,
+				F013 /* BadgesView.swift */,
+				C0AC00042FF000000000C001 /* CoachQuizView.swift */,
+				C0AC00162FF000000000C001 /* StrengthView.swift */,
+			);
+			path = Progress;
+			sourceTree = "<group>";
+		};
+		G038 /* Settings */ = {
+			isa = PBXGroup;
+			children = (
+				F014 /* SettingsView.swift */,
+				C0AC00262FF000000000C001 /* StravaView.swift */,
+			);
+			path = Settings;
+			sourceTree = "<group>";
+		};
+		G070 /* Extensions */ = {
+			isa = PBXGroup;
+			children = (
+				F007 /* Theme.swift */,
+			);
+			path = Extensions;
+			sourceTree = "<group>";
+		};
+		G075 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				F015 /* Assets.xcassets */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		G080 /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				F020 /* HealthKitManager.swift */,
+				C0AC001A2FF000000000C001 /* HealthKitBodyLabs.swift */,
+				C0AC00242FF000000000C001 /* StravaService.swift */,
+				C0AC00282FF000000000C001 /* WatchBridge.swift */,
+			);
+			path = Services;
+			sourceTree = "<group>";
+		};
+		G085 /* Utilities */ = {
+			isa = PBXGroup;
+			children = (
+				F023 /* FlowLayout.swift */,
+			);
+			path = Utilities;
+			sourceTree = "<group>";
+		};
+		G090 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				F021 /* HealthKit.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		C0AC00412FF000000000C001 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				C0AC00302FF000000000C001 /* WatchLink.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		C0AC00422FF000000000C001 /* FitnessPrimeWatch */ = {
+			isa = PBXGroup;
+			children = (
+				C0AC00332FF000000000C001 /* FitnessPrimeWatchApp.swift */,
+				C0AC00342FF000000000C001 /* WatchModel.swift */,
+				C0AC00352FF000000000C001 /* WorkoutRecorder.swift */,
+				C0AC00362FF000000000C001 /* WatchViews.swift */,
+				C0AC003B2FF000000000C001 /* Assets.xcassets */,
+				C0AC003D2FF000000000C001 /* FitnessPrimeWatch.entitlements */,
+				C0AC003E2FF000000000C001 /* Info.plist */,
+			);
+			path = FitnessPrimeWatch;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		NT01 /* FitnessPrime */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CL01 /* Build configuration list for PBXNativeTarget "FitnessPrime" */;
+			buildPhases = (
+				PH02 /* Sources */,
+				PH01 /* Frameworks */,
+				PH03 /* Resources */,
+				C0AC00462FF000000000C001 /* Embed Watch Content */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				C0AC004C2FF000000000C001 /* PBXTargetDependency */,
+			);
+			name = FitnessPrime;
+			productName = FitnessPrime;
+			productReference = F000 /* FitnessPrime.app */;
+			productType = "com.apple.product-type.application";
+		};
+		C0AC00472FF000000000C001 /* FitnessPrimeWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C0AC00482FF000000000C001 /* Build configuration list for PBXNativeTarget "FitnessPrimeWatch" */;
+			buildPhases = (
+				C0AC00432FF000000000C001 /* Sources */,
+				C0AC00442FF000000000C001 /* Frameworks */,
+				C0AC00452FF000000000C001 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = FitnessPrimeWatch;
+			productName = FitnessPrimeWatch;
+			productReference = C0AC003F2FF000000000C001 /* FitnessPrimeWatch.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		PR01 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1500;
+				LastUpgradeCheck = 2650;
+				TargetAttributes = {
+					NT01 = {
+						CreatedOnToolsVersion = 15.0;
+					};
+					C0AC00472FF000000000C001 = {
+						CreatedOnToolsVersion = 15.0;
+					};
+				};
+			};
+			buildConfigurationList = CL02 /* Build configuration list for PBXProject "FitnessPrime" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = G000;
+			productRefGroup = G002 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				NT01 /* FitnessPrime */,
+				C0AC00472FF000000000C001 /* FitnessPrimeWatch */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		PH03 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B015 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C0AC00452FF000000000C001 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C0AC003C2FF000000000C001 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		PH02 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C0AC00312FF000000000C001 /* WatchLink.swift in Sources */,
+				FDFC9C352F946D8100112DBD /* AppViewModel.swift in Sources */,
+				FD87CEB42FC54B65009FD977 /* MarathonModels.swift in Sources */,
+				FD87CEB52FC54B65009FD977 /* GallowayPlanGenerator.swift in Sources */,
+				FDFC9C3C2F94734900112DBD /* GrialouWorkoutLog.swift in Sources */,
+				FD87CEB72FC54B8E009FD977 /* MarathonViewModel.swift in Sources */,
+				FDFC9C3D2F94734900112DBD /* GrialouWorkouts.swift in Sources */,
+				B001 /* FitnessPrimeApp.swift in Sources */,
+				B002 /* ContentView.swift in Sources */,
+				B003 /* Models.swift in Sources */,
+				B004 /* ExerciseDatabase.swift in Sources */,
+				B005 /* FoodDatabase.swift in Sources */,
+				B007 /* Theme.swift in Sources */,
+				B008 /* OnboardingView.swift in Sources */,
+				B009 /* ReadinessDashboardView.swift in Sources */,
+				B010 /* WorkoutActiveView.swift in Sources */,
+				C0AC001F2FF000000000C001 /* WorkoutExtrasView.swift in Sources */,
+				FD87CEB02FC505F9009FD977 /* ExerciseImageViewer.swift in Sources */,
+				FDFC9C372F946FB300112DBD /* DailyCheckInView.swift in Sources */,
+				FDFC9C402F94753E00112DBD /* GrialouRoutineViews.swift in Sources */,
+				FD87CEAE2FC505BA009FD977 /* ExerciseImageMapping.swift in Sources */,
+				B011 /* NutritionView.swift in Sources */,
+				C0AC00112FF000000000C001 /* AddFoodSheet.swift in Sources */,
+				B012 /* ProgressView.swift in Sources */,
+				B013 /* BadgesView.swift in Sources */,
+				C0AC00012FF000000000C001 /* CoachQuiz.swift in Sources */,
+				C0AC00052FF000000000C001 /* WorkoutEngine.swift in Sources */,
+				C0AC00072FF000000000C001 /* ExerciseLog.swift in Sources */,
+				C0AC00092FF000000000C001 /* WeeklyPlan.swift in Sources */,
+				C0AC001D2FF000000000C001 /* WorkoutExtras.swift in Sources */,
+				C0AC00212FF000000000C001 /* RepScheme.swift in Sources */,
+				C0AC00172FF000000000C001 /* LabResults.swift in Sources */,
+				C0AC00132FF000000000C001 /* MuscleRecovery.swift in Sources */,
+				C0AC000F2FF000000000C001 /* NutritionLog.swift in Sources */,
+				C0AC000D2FF000000000C001 /* FoodCatalog.swift in Sources */,
+				C0AC000B2FF000000000C001 /* WeekPlanCard.swift in Sources */,
+				C0AC00022FF000000000C001 /* CoachQuizView.swift in Sources */,
+				C0AC00152FF000000000C001 /* StrengthView.swift in Sources */,
+				B014 /* SettingsView.swift in Sources */,
+				C0AC00252FF000000000C001 /* StravaView.swift in Sources */,
+				B016 /* TrainingMethodology.swift in Sources */,
+				B017 /* DailyCheckIn.swift in Sources */,
+				B019 /* HealthDataView.swift in Sources */,
+				C0AC001B2FF000000000C001 /* BodyLabsView.swift in Sources */,
+				B020 /* HealthKitManager.swift in Sources */,
+				C0AC00192FF000000000C001 /* HealthKitBodyLabs.swift in Sources */,
+				C0AC00232FF000000000C001 /* StravaService.swift in Sources */,
+				C0AC00272FF000000000C001 /* WatchBridge.swift in Sources */,
+				FD87CEBF2FC54BC3009FD977 /* TodayRunCard.swift in Sources */,
+				FD87CEC02FC54BC3009FD977 /* AdherenceCard.swift in Sources */,
+				FD87CEC12FC54BC3009FD977 /* WeekCalendarCard.swift in Sources */,
+				FD87CEC22FC54BC3009FD977 /* MarathonSetupSheet.swift in Sources */,
+				FD87CEC32FC54BC3009FD977 /* TrainingTabView.swift in Sources */,
+				FD87CEC42FC54BC3009FD977 /* RaceCountdownCard.swift in Sources */,
+				B023 /* FlowLayout.swift in Sources */,
+				B024 /* QuickCues.swift in Sources */,
+				B025 /* ExerciseAnimations.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C0AC00432FF000000000C001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C0AC00322FF000000000C001 /* WatchLink.swift in Sources */,
+				C0AC00372FF000000000C001 /* FitnessPrimeWatchApp.swift in Sources */,
+				C0AC00382FF000000000C001 /* WatchModel.swift in Sources */,
+				C0AC00392FF000000000C001 /* WorkoutRecorder.swift in Sources */,
+				C0AC003A2FF000000000C001 /* WatchViews.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		C0AC004C2FF000000000C001 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = C0AC00472FF000000000C001 /* FitnessPrimeWatch */;
+			targetProxy = C0AC004B2FF000000000C001 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		BC01 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = N2MV2F4XP6;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		BC02 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = N2MV2F4XP6;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		BC03 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = FitnessPrime/FitnessPrime.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 12;
+				DEVELOPMENT_ASSET_PATHS = "";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "FITNESS PRIME";
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.healthcare-fitness";
+				INFOPLIST_KEY_NSHealthClinicalHealthRecordsShareUsageDescription = "FITNESS PRIME reads your lab results from Health Records so you can see each marker over time. They stay on this iPhone.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "FITNESS PRIME uses your health data to personalize workouts based on your sleep, heart rate, and recovery metrics.";
+				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "FITNESS PRIME saves your completed workouts to Apple Health.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 2026.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.fitnessprime.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		BC04 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = FitnessPrime/FitnessPrime.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 12;
+				DEVELOPMENT_ASSET_PATHS = "";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "FITNESS PRIME";
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.healthcare-fitness";
+				INFOPLIST_KEY_NSHealthClinicalHealthRecordsShareUsageDescription = "FITNESS PRIME reads your lab results from Health Records so you can see each marker over time. They stay on this iPhone.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "FITNESS PRIME uses your health data to personalize workouts based on your sleep, heart rate, and recovery metrics.";
+				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "FITNESS PRIME saves your completed workouts to Apple Health.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 2026.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.fitnessprime.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		C0AC00492FF000000000C001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = FitnessPrimeWatch/FitnessPrimeWatch.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 12;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = FitnessPrimeWatch/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Fitness Prime";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "FITNESS PRIME shows your heart rate during a workout.";
+				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "FITNESS PRIME saves your strength workouts to Apple Health.";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
+				INFOPLIST_KEY_WKApplication = YES;
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.fitnessprime.app;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 2026.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.fitnessprime.app.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Debug;
+		};
+		C0AC004A2FF000000000C001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = FitnessPrimeWatch/FitnessPrimeWatch.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 12;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = FitnessPrimeWatch/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Fitness Prime";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "FITNESS PRIME shows your heart rate during a workout.";
+				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "FITNESS PRIME saves your strength workouts to Apple Health.";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
+				INFOPLIST_KEY_WKApplication = YES;
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.fitnessprime.app;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 2026.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.fitnessprime.app.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		CL01 /* Build configuration list for PBXNativeTarget "FitnessPrime" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				BC03 /* Debug */,
+				BC04 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		CL02 /* Build configuration list for PBXProject "FitnessPrime" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				BC01 /* Debug */,
+				BC02 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C0AC00482FF000000000C001 /* Build configuration list for PBXNativeTarget "FitnessPrimeWatch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C0AC00492FF000000000C001 /* Debug */,
+				C0AC004A2FF000000000C001 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = PR01 /* Project object */;
+}
