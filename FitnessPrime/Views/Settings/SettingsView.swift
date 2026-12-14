@@ -152,7 +152,9 @@ struct ProfileInfoItem: View {
 struct ConnectedAppsSection: View {
     @EnvironmentObject var viewModel: AppViewModel
     @ObservedObject private var strava = StravaService.shared
+    @ObservedObject private var oura = OuraService.shared
     @State private var showStrava = false
+    @State private var showOura = false
     
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -165,6 +167,8 @@ struct ConnectedAppsSection: View {
                 ForEach(viewModel.connectedApps) { app in
                     if app.id == "strava" {
                         stravaRow(app)
+                    } else if app.id == "oura" {
+                        ouraRow(app)
                     } else {
                         ConnectedAppRow(app: app)
                     }
@@ -183,6 +187,54 @@ struct ConnectedAppsSection: View {
         .sheet(isPresented: $showStrava) {
             StravaView()
         }
+        .sheet(isPresented: $showOura) {
+            OuraView()
+        }
+    }
+
+    /// Oura Ring API v2 connection with its own setup & sync screen.
+    private func ouraRow(_ app: ConnectedApp) -> some View {
+        Button {
+            showOura = true
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: app.icon)
+                    .font(.title2)
+                    .foregroundColor(app.color)
+                    .frame(width: 40)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(app.name)
+                        .font(.subheadline)
+                        .fontWeight(.medium)
+                        .foregroundColor(AppTheme.textPrimary)
+                    Text(oura.isConnected
+                         ? (oura.latestSnapshot?.readinessScore.map { "Readiness \($0) · Syncing via OAuth" } ?? "Connected via OAuth")
+                         : "Sync Readiness, Sleep & HRV")
+                        .font(.caption)
+                        .foregroundColor(AppTheme.textSecondary)
+                }
+
+                Spacer()
+
+                if oura.isConnected {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundColor(AppTheme.success)
+                } else {
+                    Text("Set up")
+                        .font(.caption)
+                        .fontWeight(.medium)
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(AppTheme.accentAmber)
+                        .cornerRadius(12)
+                }
+            }
+            .padding()
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     /// Strava is a real connection with its own screen.

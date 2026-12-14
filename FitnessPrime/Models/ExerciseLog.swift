@@ -9,6 +9,12 @@ struct LoggedSet: Codable, Identifiable, Equatable {
     var done = false
     /// Reps in reserve: how many more the lifter could have done. 4 means "4 or more".
     var rir: Int? = nil
+    /// Average seconds per rep (from Tempo Pacer or Apple Watch IMU).
+    var tempoSeconds: Double? = nil
+    /// Percentage drop in concentric peak velocity across the set (VBT / Calibrex fatigue metric).
+    var velocityLossPercent: Int? = nil
+    /// Total set Time Under Tension in seconds.
+    var timeUnderTension: Int? = nil
 }
 
 struct ExerciseLogEntry: Codable, Identifiable {

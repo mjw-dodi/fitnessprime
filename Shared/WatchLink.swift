@@ -9,6 +9,9 @@ struct WatchSet: Codable, Equatable {
     var done: Bool
     /// Reps in reserve, 0 to 4 (4 means "4 or more").
     var rir: Int?
+    var tempoSeconds: Double? = nil
+    var velocityLossPercent: Int? = nil
+    var timeUnderTension: Int? = nil
 }
 
 struct WatchExercise: Codable, Equatable, Identifiable {

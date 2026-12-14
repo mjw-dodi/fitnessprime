@@ -390,14 +390,43 @@ struct ReadinessAssessment {
     let checkIn: DailyCheckIn
     let healthData: HealthDataSnapshot?
     let garminData: GarminData?
+    let ouraData: OuraSnapshot?
     let bloodMarkers: [BloodTestResult]
     let medications: [UserMedication]
+
+    init(
+        checkIn: DailyCheckIn,
+        healthData: HealthDataSnapshot?,
+        garminData: GarminData? = nil,
+        ouraData: OuraSnapshot? = nil,
+        bloodMarkers: [BloodTestResult],
+        medications: [UserMedication]
+    ) {
+        self.checkIn = checkIn
+        self.healthData = healthData
+        self.garminData = garminData
+        self.ouraData = ouraData?.isFromToday == true ? ouraData : nil
+        self.bloodMarkers = bloodMarkers
+        self.medications = medications
+    }
+
+    var effectiveHRV: Double? {
+        ouraData?.averageHRV ?? healthData?.hrv
+    }
+
+    var effectiveRestingHeartRate: Double? {
+        ouraData?.lowestHeartRate ?? healthData?.restingHeartRate
+    }
+
+    var effectiveSleepHours: Double? {
+        ouraData?.sleepHours ?? healthData?.sleepHours
+    }
     
     var overallReadiness: WorkoutIntensityLevel {
         var score = checkIn.readinessScore
         
-        // HRV adjustment (if available)
-        if let hrv = healthData?.hrv {
+        // HRV adjustment (prefers Oura nightly average HRV when connected, else Apple Health)
+        if let hrv = effectiveHRV {
             // Assuming baseline of 40-60ms for this age group
             if hrv < 30 { score -= 15 }
             else if hrv < 40 { score -= 5 }
@@ -410,12 +439,30 @@ struct ReadinessAssessment {
             else if bodyBattery < 50 { score -= 10 }
             else if bodyBattery > 75 { score += 5 }
         }
+
+        // Oura Ring Readiness & Temperature Deviation
+        if let oura = ouraData {
+            if let readiness = oura.readinessScore {
+                if readiness < 55 { score -= 15 }
+                else if readiness < 70 { score -= 5 }
+                else if readiness >= 85 { score += 5 }
+            }
+            if let tempDev = oura.temperatureDeviation, tempDev >= 0.5 {
+                score -= 10
+            }
+        }
         
         // Resting HR (elevated = stressed/illness)
-        if let rhr = healthData?.restingHeartRate {
+        if let rhr = effectiveRestingHeartRate {
             // Assuming normal RHR of 60-70 for this demographic
             if rhr > 80 { score -= 15 }
             else if rhr > 75 { score -= 5 }
+        }
+
+        // Objective sleep duration
+        if let sleep = effectiveSleepHours {
+            if sleep < 6.0 { score -= 10 }
+            else if sleep >= 7.5 { score += 5 }
         }
         
         // Medication considerations
@@ -436,7 +483,7 @@ struct ReadinessAssessment {
         }
         
         switch score {
-        case 0..<30: return .restDay
+        case ..<30: return .restDay
         case 30..<50: return .recovery
         case 50..<65: return .light
         case 65..<80: return .moderate
@@ -459,12 +506,20 @@ struct ReadinessAssessment {
             }
         }
         
-        if let rhr = healthData?.restingHeartRate, rhr > 75 {
+        if let rhr = effectiveRestingHeartRate, rhr > 75 {
             warnings.append("⚠️ Elevated resting heart rate (\(Int(rhr)) bpm). You may be stressed, dehydrated, or fighting something off.")
         }
         
         if let bodyBattery = garminData?.bodyBattery, bodyBattery < 25 {
             warnings.append("⚠️ Low Garmin Body Battery (\(bodyBattery)%). Your body needs recovery.")
+        }
+
+        if let tempDev = ouraData?.temperatureDeviation, tempDev >= 0.5 {
+            warnings.append(String(format: "⚠️ Oura temperature elevated (%+.1f °C). Prioritize recovery today.", tempDev))
+        }
+
+        if let ouraScore = ouraData?.readinessScore, ouraScore < 60 {
+            warnings.append("⚠️ Low Oura Readiness (\(ouraScore)/100). Keep intensity light today.")
         }
         
         if checkIn.alcoholConsumed, let drinks = checkIn.alcoholDrinks, drinks >= 3 {

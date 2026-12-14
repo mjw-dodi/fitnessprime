@@ -93,6 +93,7 @@ class AppViewModel: ObservableObject {
     @Published var activeExerciseIndex: Int = 0
     @Published var isResting: Bool = false
     @Published var restTimeRemaining: Int = 0
+    @Published var restTimeTotal: Int = 60
     /// When the rest in progress ends.
     private(set) var restEndsAt: Date?
     @Published var exerciseTimer: Int = 0
@@ -105,6 +106,7 @@ class AppViewModel: ObservableObject {
     // MARK: - Connected Apps
     @Published var connectedApps: [ConnectedApp] = [
         ConnectedApp(id: "appleHealth", name: "Apple Health", icon: "heart.fill", color: .red, isConnected: false),
+        ConnectedApp(id: "oura", name: "Oura Ring", icon: "circle.circle.fill", color: .indigo, isConnected: false),
         ConnectedApp(id: "strava", name: "Strava", icon: "figure.run", color: .orange, isConnected: false),
         ConnectedApp(id: "garmin", name: "Garmin Connect", icon: "applewatch", color: .blue, isConnected: false),
     ]
@@ -421,10 +423,12 @@ class AppViewModel: ObservableObject {
     /// Returns nil if no check-in has been done today.
     var todaysReadinessAssessment: ReadinessAssessment? {
         guard let checkIn = todaysCheckIn else { return nil }
+        let oura = OuraService.shared
         return ReadinessAssessment(
             checkIn: checkIn,
             healthData: healthDataSnapshot,
             garminData: nil,
+            ouraData: oura.useInReadiness ? oura.todaysSnapshot : nil,
             bloodMarkers: bloodTestResults,
             medications: medications
         )
@@ -950,7 +954,16 @@ class AppViewModel: ObservableObject {
 
     /// Ticks off one set of an exercise in the workout in progress (used by the
     /// Apple Watch) and starts the rest that follows it.
-    func completeSet(exerciseId: String, index: Int, weight: Double?, reps: Int?) {
+    func completeSet(
+        exerciseId: String,
+        index: Int,
+        weight: Double?,
+        reps: Int?,
+        tempoSeconds: Double? = nil,
+        velocityLossPercent: Int? = nil,
+        timeUnderTension: Int? = nil,
+        estimatedRIR: Int? = nil
+    ) {
         guard let exercise = currentWorkout?.exercises.first(where: { $0.id == exerciseId }),
               exercise.isLoggable else { return }
         let log = ExerciseLogStore.shared
@@ -963,6 +976,10 @@ class AppViewModel: ObservableObject {
                 sets[later].weight = sets[index].weight
             }
         }
+        if let tempoSeconds { sets[index].tempoSeconds = tempoSeconds }
+        if let velocityLossPercent { sets[index].velocityLossPercent = velocityLossPercent }
+        if let timeUnderTension { sets[index].timeUnderTension = timeUnderTension }
+        if let estimatedRIR, sets[index].rir == nil { sets[index].rir = estimatedRIR }
         sets[index].done = true
         log.update(sets, for: exercise)
         log.noteDone(exerciseId: exercise.id, setId: sets[index].id)
@@ -1274,6 +1291,7 @@ class AppViewModel: ObservableObject {
     
     func startRestTimer(seconds: Int) {
         restTimerCancellable?.cancel()
+        restTimeTotal = max(1, seconds)
         restTimeRemaining = seconds
         restEndsAt = Date().addingTimeInterval(Double(seconds))
         isResting = true
@@ -1295,6 +1313,18 @@ class AppViewModel: ObservableObject {
             }
     }
     
+    func adjustRestTimer(by delta: Int) {
+        guard isResting else { return }
+        let updated = max(0, restTimeRemaining + delta)
+        if updated == 0 {
+            skipRest()
+            return
+        }
+        restTimeRemaining = updated
+        restTimeTotal = max(restTimeTotal, updated)
+        restEndsAt = Date().addingTimeInterval(Double(updated))
+    }
+
     func stopTimers() {
         timerCancellable?.cancel()
         restTimerCancellable?.cancel()
@@ -1382,6 +1412,7 @@ class AppViewModel: ObservableObject {
         SavedWorkoutStore.shared.resetAll()
         RepScheme.reset()
         StravaService.shared.resetAll()
+        OuraService.shared.resetAll()
         
         UserDefaults.standard.removeObject(forKey: profileKey)
         UserDefaults.standard.removeObject(forKey: statsKey)
