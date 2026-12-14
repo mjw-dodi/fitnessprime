@@ -94,6 +94,7 @@ final class OuraService: NSObject, ObservableObject {
 
     private var tokens: Tokens?
     private var session: ASWebAuthenticationSession?
+    private var authGeneration = 0
 
     private override init() {
         let defaults = UserDefaults.standard
@@ -153,6 +154,8 @@ final class OuraService: NSObject, ObservableObject {
         isBusy = true
         defer { isBusy = false }
         message = nil
+        authGeneration &+= 1
+        let gen = authGeneration
 
         do {
             let callback = try await authorize(url)
@@ -173,7 +176,7 @@ final class OuraService: NSObject, ObservableObject {
                 "grant_type": "authorization_code",
                 "code": code,
                 "redirect_uri": Self.redirectURI,
-            ])
+            ], expectedGeneration: gen)
             message = "Connected to Oura."
             await fetchAllData()
         } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
@@ -202,6 +205,7 @@ final class OuraService: NSObject, ObservableObject {
     }
 
     func disconnect() {
+        authGeneration &+= 1
         tokens = nil
         OuraKeychain.delete(Keys.tokenAccount)
         isConnected = false
@@ -229,10 +233,11 @@ final class OuraService: NSObject, ObservableObject {
         let expires_in: Double
     }
 
-    private func exchange(_ extra: [String: String]) async throws {
+    private func exchange(_ extra: [String: String], expectedGeneration: Int) async throws {
         var fields = ["client_id": clientId, "client_secret": clientSecret]
         fields.merge(extra) { $1 }
         let reply: TokenReply = try await postForm("https://api.ouraring.com/oauth/token", fields: fields)
+        guard expectedGeneration == authGeneration else { throw OuraError.notConnected }
         let fresh = Tokens(
             accessToken: reply.access_token,
             refreshToken: reply.refresh_token,
@@ -245,14 +250,14 @@ final class OuraService: NSObject, ObservableObject {
         isConnected = true
     }
 
-    private func validToken() async throws -> String {
-        guard let current = tokens else { throw OuraError.notConnected }
+    private func validToken(expectedGeneration: Int) async throws -> String {
+        guard let current = tokens, expectedGeneration == authGeneration else { throw OuraError.notConnected }
         if current.expiresAt.timeIntervalSinceNow > 120 { return current.accessToken }
         try await exchange([
             "grant_type": "refresh_token",
             "refresh_token": current.refreshToken,
-        ])
-        guard let refreshed = tokens else { throw OuraError.notConnected }
+        ], expectedGeneration: expectedGeneration)
+        guard let refreshed = tokens, expectedGeneration == authGeneration else { throw OuraError.notConnected }
         return refreshed.accessToken
     }
 
@@ -261,11 +266,12 @@ final class OuraService: NSObject, ObservableObject {
     @discardableResult
     func fetchAllData() async -> OuraSnapshot? {
         guard isConnected else { return nil }
+        let gen = authGeneration
         isBusy = true
         defer { isBusy = false }
 
         do {
-            let token = try await validToken()
+            let token = try await validToken(expectedGeneration: gen)
             let now = Date()
             let calendar = Calendar.current
             let startDate = calendar.date(byAdding: .day, value: -7, to: now) ?? now
@@ -345,6 +351,7 @@ final class OuraService: NSObject, ObservableObject {
                 recentWorkouts: workouts
             )
 
+            guard isConnected, gen == authGeneration else { return nil }
             latestSnapshot = snapshot
             lastSyncDate = now
             UserDefaults.standard.set(now, forKey: Keys.lastSync)
@@ -354,7 +361,9 @@ final class OuraService: NSObject, ObservableObject {
             message = snapshot.hasAnyMetric ? "Synced Oura data." : "Connected, waiting for today's Oura summary."
             return snapshot
         } catch {
-            message = Self.describe(error)
+            if gen == authGeneration {
+                message = Self.describe(error)
+            }
             return nil
         }
     }
