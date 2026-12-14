@@ -54,11 +54,17 @@ struct ReadinessDashboardView: View {
         .refreshable {
             await healthKit.fetchAllData()
             viewModel.healthDataSnapshot = healthKit.getHealthSnapshot()
+            if OuraService.shared.isConnected {
+                await OuraService.shared.fetchAllData()
+            }
         }
         .task {
             // Auto-refresh once per dashboard appear
             await healthKit.fetchAllData()
             viewModel.healthDataSnapshot = healthKit.getHealthSnapshot()
+            if OuraService.shared.isConnected {
+                await OuraService.shared.fetchAllData()
+            }
         }
         .sheet(isPresented: $showCheckIn) {
             DailyCheckInView()
@@ -1551,6 +1557,23 @@ struct DailyTipCard: View {
 struct BodyMetricsCard: View {
     @EnvironmentObject var viewModel: AppViewModel
     @StateObject private var healthKit = HealthKitManager.shared
+    @ObservedObject private var oura = OuraService.shared
+
+    private var effectiveHRV: Double? {
+        oura.latestSnapshot?.averageHRV ?? healthKit.latestHRV
+    }
+
+    private var effectiveRHR: Double? {
+        oura.latestSnapshot?.lowestHeartRate ?? healthKit.latestRestingHeartRate
+    }
+
+    private var effectiveSleep: Double? {
+        oura.latestSnapshot?.sleepHours ?? healthKit.latestSleepHours
+    }
+
+    private var lastRefresh: Date? {
+        [healthKit.lastRefreshDate, oura.lastSyncDate].compactMap { $0 }.max()
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -1559,35 +1582,59 @@ struct BodyMetricsCard: View {
                     .foregroundColor(AppTheme.primaryNavy)
                 Text("Today's Body Metrics")
                     .font(.headline)
+                if oura.isConnected {
+                    Text("Oura")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundColor(.indigo)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Color.indigo.opacity(0.12))
+                        .cornerRadius(6)
+                }
                 Spacer()
-                if let lastRefresh = healthKit.lastRefreshDate {
+                if let lastRefresh {
                     Text("Updated \(timeAgo(lastRefresh))")
                         .font(.caption2)
                         .foregroundColor(.secondary)
                 }
             }
 
+            if oura.isConnected, let snap = oura.latestSnapshot,
+               (snap.readinessScore != nil || snap.sleepScore != nil || snap.activityScore != nil) {
+                HStack(spacing: 8) {
+                    if let readiness = snap.readinessScore {
+                        ouraScorePill(title: "Oura Readiness", score: readiness)
+                    }
+                    if let sleep = snap.sleepScore {
+                        ouraScorePill(title: "Oura Sleep", score: sleep)
+                    }
+                    if let activity = snap.activityScore {
+                        ouraScorePill(title: "Oura Activity", score: activity)
+                    }
+                }
+            }
+
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
                 MetricTile(
                     label: "HRV",
-                    value: healthKit.latestHRV.map { "\(Int($0))" } ?? "—",
+                    value: effectiveHRV.map { "\(Int($0))" } ?? "—",
                     unit: "ms",
                     icon: "waveform.path.ecg",
-                    color: hrvColor(healthKit.latestHRV)
+                    color: hrvColor(effectiveHRV)
                 )
                 MetricTile(
                     label: "Resting HR",
-                    value: healthKit.latestRestingHeartRate.map { "\(Int($0))" } ?? "—",
+                    value: effectiveRHR.map { "\(Int($0))" } ?? "—",
                     unit: "bpm",
                     icon: "heart.fill",
-                    color: rhrColor(healthKit.latestRestingHeartRate)
+                    color: rhrColor(effectiveRHR)
                 )
                 MetricTile(
                     label: "Sleep",
-                    value: healthKit.latestSleepHours.map { String(format: "%.1f", $0) } ?? "—",
+                    value: effectiveSleep.map { String(format: "%.1f", $0) } ?? "—",
                     unit: "hrs",
                     icon: "moon.zzz.fill",
-                    color: sleepColor(healthKit.latestSleepHours)
+                    color: sleepColor(effectiveSleep)
                 )
                 MetricTile(
                     label: "Weight",
@@ -1602,6 +1649,23 @@ struct BodyMetricsCard: View {
         .background(AppTheme.surfaceLight)
         .cornerRadius(AppTheme.cornerRadiusMedium)
         .padding(.horizontal)
+    }
+
+    private func ouraScorePill(title: String, score: Int) -> some View {
+        let color: Color = score >= 80 ? .green : (score >= 65 ? .orange : .red)
+        return VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .font(.caption2)
+                .foregroundColor(.secondary)
+            Text("\(score)")
+                .font(.headline.weight(.bold))
+                .foregroundColor(color)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(Color.white)
+        .cornerRadius(10)
     }
 
     // Color thresholds tuned for age 50+ baseline
@@ -1684,7 +1748,25 @@ struct ReadinessReasoningView: View {
         let score = assessment.checkIn.readinessScore
         bullets.append("Subjective check-in score: \(Int(score))/100")
 
-        if let hrv = assessment.healthData?.hrv {
+        if let oura = assessment.ouraData {
+            if let readiness = oura.readinessScore {
+                if readiness < 60 {
+                    bullets.append("⚠️ Oura Readiness is low (\(readiness)/100) — prioritize recovery")
+                } else if readiness >= 85 {
+                    bullets.append("✅ Oura Readiness is strong (\(readiness)/100)")
+                } else {
+                    bullets.append("Oura Readiness: \(readiness)/100")
+                }
+            }
+            if let sleepScore = oura.sleepScore {
+                bullets.append("Oura Sleep Score: \(sleepScore)/100")
+            }
+            if let temp = oura.temperatureDeviation, abs(temp) >= 0.3 {
+                bullets.append(String(format: "Oura temp deviation: %+.1f °C", temp))
+            }
+        }
+
+        if let hrv = assessment.effectiveHRV {
             if hrv < 30 {
                 bullets.append("⚠️ HRV is low (\(Int(hrv))ms) — recovery is recommended")
             } else if hrv < 45 {
@@ -1694,7 +1776,7 @@ struct ReadinessReasoningView: View {
             }
         }
 
-        if let rhr = assessment.healthData?.restingHeartRate {
+        if let rhr = assessment.effectiveRestingHeartRate {
             if rhr > 75 {
                 bullets.append("⚠️ Resting HR is elevated (\(Int(rhr)) bpm) — possible stress or illness")
             } else {
@@ -1702,7 +1784,7 @@ struct ReadinessReasoningView: View {
             }
         }
 
-        if let sleep = assessment.healthData?.sleepHours {
+        if let sleep = assessment.effectiveSleepHours {
             if sleep < 6 {
                 bullets.append("⚠️ Short sleep last night (\(String(format: "%.1f", sleep)) hrs) — reduce intensity")
             } else if sleep >= 7 {

@@ -74,7 +74,15 @@ final class WatchBridge: NSObject {
                 usesWeight: exercise.usesWeight,
                 sets: exercise.isLoggable
                     ? ExerciseLogStore.shared.sets(for: exercise).map {
-                        WatchSet(weight: $0.weight, reps: $0.reps, done: $0.done, rir: $0.rir)
+                        WatchSet(
+                            weight: $0.weight,
+                            reps: $0.reps,
+                            done: $0.done,
+                            rir: $0.rir,
+                            tempoSeconds: $0.tempoSeconds,
+                            velocityLossPercent: $0.velocityLossPercent,
+                            timeUnderTension: $0.timeUnderTension
+                        )
                     } : [],
                 restAfterSet: viewModel.restAfterSet(of: exercise))
         }
@@ -117,8 +125,16 @@ final class WatchBridge: NSObject {
                 break
             case .setDone:
                 if let exerciseId, let setIndex {
-                    viewModel.completeSet(exerciseId: exerciseId, index: setIndex,
-                                          weight: message["weight"] as? Double, reps: message["reps"] as? Int)
+                    viewModel.completeSet(
+                        exerciseId: exerciseId,
+                        index: setIndex,
+                        weight: message["weight"] as? Double,
+                        reps: message["reps"] as? Int,
+                        tempoSeconds: message["tempoSeconds"] as? Double,
+                        velocityLossPercent: message["velocityLossPercent"] as? Int,
+                        timeUnderTension: message["timeUnderTension"] as? Int,
+                        estimatedRIR: message["estimatedRIR"] as? Int
+                    )
                 }
             case .reserve:
                 if let exerciseId, let setIndex, let rir = message["rir"] as? Int,

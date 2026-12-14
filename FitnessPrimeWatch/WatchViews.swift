@@ -180,9 +180,10 @@ struct StepView: View {
     }
 }
 
-/// One set: adjust the weight and reps if they differed, then tap Done.
+/// One set: adjust the weight and reps if they differed, optionally auto-track reps via wrist IMU, then tap Done.
 struct SetEntry: View {
     @EnvironmentObject var model: WatchModel
+    @StateObject private var tracker = RepMotionTracker()
     let exercise: WatchExercise
     let index: Int
     let letter: String?
@@ -208,6 +209,38 @@ struct SetEntry: View {
                 .font(.caption2)
                 .foregroundColor(.secondary)
 
+            if tracker.isAvailable {
+                Button {
+                    if tracker.isTracking {
+                        tracker.stop()
+                    } else {
+                        tracker.start()
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: tracker.isTracking ? "waveform.circle.fill" : "waveform")
+                        Text(tracker.isTracking ? "Tracking · \(tracker.timeUnderTension)s" : "Auto-Track Reps")
+                            .font(.caption2.weight(.semibold))
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .tint(tracker.isTracking ? Palette.amber : .blue)
+            }
+
+            if let loss = tracker.velocityLossPercent {
+                HStack(spacing: 4) {
+                    Text("Vel -\(loss)%")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundColor(loss >= 20 ? .orange : Palette.green)
+                    if let tempo = tracker.averageTempoSeconds {
+                        Text("· \(String(format: "%.1f", tempo))s/rep")
+                            .font(.caption2)
+                            .foregroundColor(.secondary)
+                    }
+                }
+            }
+
             if exercise.usesWeight {
                 stepper(text: "\(format(weight)) lb",
                         minus: { weight = max(0, weight - 5) }, plus: { weight += 5 })
@@ -216,13 +249,30 @@ struct SetEntry: View {
                     minus: { reps = max(1, reps - 1) }, plus: { reps += 1 })
 
             Button {
-                model.markDone(exercise: exercise, set: index, weight: weight, reps: reps)
+                let wasTracking = tracker.isTracking || tracker.repCount > 0
+                tracker.stop()
+                model.markDone(
+                    exercise: exercise,
+                    set: index,
+                    weight: weight,
+                    reps: reps,
+                    tempoSeconds: wasTracking ? tracker.averageTempoSeconds : nil,
+                    velocityLossPercent: wasTracking ? tracker.velocityLossPercent : nil,
+                    timeUnderTension: wasTracking && tracker.timeUnderTension > 0 ? tracker.timeUnderTension : nil,
+                    estimatedRIR: wasTracking ? tracker.estimatedRIR : nil
+                )
             } label: {
                 Label("Done", systemImage: "checkmark")
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
             .tint(Palette.green)
+        }
+        .onChange(of: tracker.repCount) { _, newCount in
+            if newCount > 0 { reps = newCount }
+        }
+        .onDisappear {
+            tracker.stop()
         }
     }
 

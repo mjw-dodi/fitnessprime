@@ -387,11 +387,11 @@ struct RestView: View {
                     .frame(width: 200, height: 200)
                 
                 Circle()
-                    .trim(from: 0, to: CGFloat(viewModel.restTimeRemaining) / 60)
+                    .trim(from: 0, to: min(1, CGFloat(viewModel.restTimeRemaining) / CGFloat(max(1, viewModel.restTimeTotal))))
                     .stroke(AppTheme.accentAmber, style: StrokeStyle(lineWidth: 12, lineCap: .round))
                     .frame(width: 200, height: 200)
                     .rotationEffect(.degrees(-90))
-                    .animation(.linear(duration: 1), value: viewModel.restTimeRemaining)
+                    .animation(.linear(duration: 0.5), value: viewModel.restTimeRemaining)
                 
                 Text("\(viewModel.restTimeRemaining)")
                     .font(.system(size: 64, weight: .bold, design: .monospaced))
@@ -410,20 +410,50 @@ struct RestView: View {
                 .cornerRadius(AppTheme.cornerRadiusMedium)
             }
 
-            Button(action: {
-                viewModel.skipRest()
-            }) {
-                Text("Skip Rest")
-                    .font(.headline)
-                    .foregroundColor(AppTheme.textSecondary)
-                    .padding(.horizontal, 24)
-                    .padding(.vertical, 12)
-                    .background(Color.white)
-                    .cornerRadius(AppTheme.cornerRadiusMedium)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: AppTheme.cornerRadiusMedium)
-                            .stroke(AppTheme.surfaceMedium, lineWidth: 1)
-                    )
+            HStack(spacing: 12) {
+                Button(action: { viewModel.adjustRestTimer(by: -15) }) {
+                    Text("-15s")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundColor(AppTheme.primaryNavy)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 12)
+                        .background(Color.white)
+                        .cornerRadius(AppTheme.cornerRadiusMedium)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: AppTheme.cornerRadiusMedium)
+                                .stroke(AppTheme.surfaceMedium, lineWidth: 1)
+                        )
+                }
+
+                Button(action: {
+                    viewModel.skipRest()
+                }) {
+                    Text("Skip Rest")
+                        .font(.headline)
+                        .foregroundColor(AppTheme.textSecondary)
+                        .padding(.horizontal, 24)
+                        .padding(.vertical, 12)
+                        .background(Color.white)
+                        .cornerRadius(AppTheme.cornerRadiusMedium)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: AppTheme.cornerRadiusMedium)
+                                .stroke(AppTheme.surfaceMedium, lineWidth: 1)
+                        )
+                }
+
+                Button(action: { viewModel.adjustRestTimer(by: 15) }) {
+                    Text("+15s")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundColor(AppTheme.primaryNavy)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 12)
+                        .background(Color.white)
+                        .cornerRadius(AppTheme.cornerRadiusMedium)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: AppTheme.cornerRadiusMedium)
+                                .stroke(AppTheme.surfaceMedium, lineWidth: 1)
+                        )
+                }
             }
             
             Spacer()
@@ -518,6 +548,15 @@ struct SetLogCard: View {
                     .foregroundColor(AppTheme.textSecondary)
             }
 
+            if let nextIndex = sets.firstIndex(where: { !$0.done }) {
+                TempoPacerView(
+                    setNumber: nextIndex + 1,
+                    targetReps: sets[nextIndex].reps
+                ) { pacedReps, tutSeconds, avgTempo in
+                    completeWithPacer(index: nextIndex, reps: pacedReps, tut: tutSeconds, tempo: avgTempo)
+                }
+            }
+
             ForEach(Array(sets.enumerated()), id: \.element.id) { index, set in
               VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 10) {
@@ -548,6 +587,20 @@ struct SetLogCard: View {
                     .accessibilityLabel(set.done ? "Set \(index + 1) done" : "Mark set \(index + 1) done")
                 }
                 if set.done {
+                    if set.timeUnderTension != nil || set.tempoSeconds != nil || set.velocityLossPercent != nil {
+                        HStack(spacing: 8) {
+                            if let tut = set.timeUnderTension {
+                                metricChip("TUT \(tut)s", color: AppTheme.primaryNavy)
+                            }
+                            if let tempo = set.tempoSeconds {
+                                metricChip(String(format: "%.1fs/rep", tempo), color: .secondary)
+                            }
+                            if let loss = set.velocityLossPercent {
+                                metricChip("Vel -\(loss)%", color: loss >= 20 ? .orange : AppTheme.success)
+                            }
+                        }
+                        .padding(.leading, 58)
+                    }
                     ReserveChips(exerciseId: exercise.id, setId: set.id, compact: true)
                         .padding(.leading, 58)
                 }
@@ -594,6 +647,33 @@ struct SetLogCard: View {
             }
         }
         log.update(updated, for: exercise)
+    }
+
+    private func metricChip(_ text: String, color: Color) -> some View {
+        Text(text)
+            .font(.caption2.weight(.semibold))
+            .foregroundColor(color)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(AppTheme.surfaceLight)
+            .cornerRadius(6)
+    }
+
+    private func completeWithPacer(index: Int, reps: Int, tut: Int, tempo: Double?) {
+        var updated = sets
+        guard updated.indices.contains(index) else { return }
+        updated[index].reps = max(1, reps)
+        updated[index].timeUnderTension = tut
+        updated[index].tempoSeconds = tempo
+        updated[index].done = true
+        log.update(updated, for: exercise)
+        log.noteDone(exerciseId: exercise.id, setId: updated[index].id)
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        let isLastSet = index == updated.count - 1
+        let rest = restAfterSet ?? exercise.restSeconds
+        if !isLastSet, rest > 0 {
+            viewModel.startRestTimer(seconds: rest)
+        }
     }
 
     private func toggleDone(_ index: Int) {

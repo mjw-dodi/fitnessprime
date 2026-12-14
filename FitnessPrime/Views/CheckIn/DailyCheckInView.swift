@@ -910,30 +910,39 @@ struct TipCard: View {
 /// so the user can calibrate their subjective answers against what the Watch recorded.
 struct HealthKitContextBanner: View {
     @StateObject private var healthKit = HealthKitManager.shared
+    @ObservedObject private var oura = OuraService.shared
+
+    private var hrv: Double? { oura.latestSnapshot?.averageHRV ?? healthKit.latestHRV }
+    private var rhr: Double? { oura.latestSnapshot?.lowestHeartRate ?? healthKit.latestRestingHeartRate }
+    private var sleep: Double? { oura.latestSnapshot?.sleepHours ?? healthKit.latestSleepHours }
+    private var ouraReadiness: Int? { oura.latestSnapshot?.readinessScore }
 
     var hasData: Bool {
-        healthKit.latestHRV != nil ||
-        healthKit.latestRestingHeartRate != nil ||
-        healthKit.latestSleepHours != nil
+        hrv != nil || rhr != nil || sleep != nil || ouraReadiness != nil
     }
 
     var body: some View {
         if hasData {
             VStack(alignment: .leading, spacing: 8) {
-                Text("From your Watch & scale today:")
+                Text(oura.isConnected ? "From your Oura Ring & Apple Health today:" : "From your Watch & scale today:")
                     .font(.caption)
                     .foregroundColor(.secondary)
 
-                HStack(spacing: 16) {
-                    if let hrv = healthKit.latestHRV {
+                HStack(spacing: 14) {
+                    if let readiness = ouraReadiness {
+                        Label("Oura \(readiness)", systemImage: "circle.circle.fill")
+                            .font(.caption.weight(.medium))
+                            .foregroundColor(.indigo)
+                    }
+                    if let hrv {
                         Label("HRV \(Int(hrv))ms", systemImage: "waveform.path.ecg")
                             .font(.caption)
                     }
-                    if let rhr = healthKit.latestRestingHeartRate {
+                    if let rhr {
                         Label("RHR \(Int(rhr))", systemImage: "heart.fill")
                             .font(.caption)
                     }
-                    if let sleep = healthKit.latestSleepHours {
+                    if let sleep {
                         Label(String(format: "%.1fh", sleep), systemImage: "moon.zzz.fill")
                             .font(.caption)
                     }

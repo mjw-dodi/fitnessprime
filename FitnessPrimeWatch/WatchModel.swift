@@ -59,12 +59,27 @@ final class WatchModel: NSObject, ObservableObject {
 
     // MARK: Actions
 
-    func markDone(exercise: WatchExercise, set index: Int, weight: Double, reps: Int) {
+    func markDone(
+        exercise: WatchExercise,
+        set index: Int,
+        weight: Double,
+        reps: Int,
+        tempoSeconds: Double? = nil,
+        velocityLossPercent: Int? = nil,
+        timeUnderTension: Int? = nil,
+        estimatedRIR: Int? = nil
+    ) {
         // Shown at once here; the iPhone's reply then confirms it.
         if let position = state.exercises.firstIndex(where: { $0.id == exercise.id }),
            state.exercises[position].sets.indices.contains(index) {
             state.exercises[position].sets[index].weight = weight
             state.exercises[position].sets[index].reps = reps
+            state.exercises[position].sets[index].tempoSeconds = tempoSeconds
+            state.exercises[position].sets[index].velocityLossPercent = velocityLossPercent
+            state.exercises[position].sets[index].timeUnderTension = timeUnderTension
+            if let estimatedRIR, state.exercises[position].sets[index].rir == nil {
+                state.exercises[position].sets[index].rir = estimatedRIR
+            }
             state.exercises[position].sets[index].done = true
             if index < exercise.sets.count - 1, exercise.restAfterSet > 0 {
                 state.restEndsAt = Date().addingTimeInterval(Double(exercise.restAfterSet))
@@ -73,7 +88,12 @@ final class WatchModel: NSObject, ObservableObject {
         }
         lastDone = (exercise.id, index)
         WKInterfaceDevice.current().play(.success)
-        send(.setDone, ["exercise": exercise.id, "set": index, "weight": weight, "reps": reps])
+        var payload: [String: Any] = ["exercise": exercise.id, "set": index, "weight": weight, "reps": reps]
+        if let tempoSeconds { payload["tempoSeconds"] = tempoSeconds }
+        if let velocityLossPercent { payload["velocityLossPercent"] = velocityLossPercent }
+        if let timeUnderTension { payload["timeUnderTension"] = timeUnderTension }
+        if let estimatedRIR { payload["estimatedRIR"] = estimatedRIR }
+        send(.setDone, payload)
     }
 
     func setReserve(_ rir: Int) {
