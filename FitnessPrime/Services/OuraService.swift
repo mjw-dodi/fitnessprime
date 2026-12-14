@@ -292,34 +292,51 @@ final class OuraService: NSObject, ObservableObject {
             let startStr = Self.dayFormatter.string(from: startDate)
             let endStr = Self.dayFormatter.string(from: endDate)
 
-            async let readinessTask: OuraListResponse<DailyReadinessItem>? = try? get(
+            async let readinessTask: Result<OuraListResponse<DailyReadinessItem>, Error> = getResult(
                 "https://api.ouraring.com/v2/usercollection/daily_readiness",
                 query: ["start_date": startStr, "end_date": endStr],
                 token: token
             )
-            async let dailySleepTask: OuraListResponse<DailySleepItem>? = try? get(
+            async let dailySleepTask: Result<OuraListResponse<DailySleepItem>, Error> = getResult(
                 "https://api.ouraring.com/v2/usercollection/daily_sleep",
                 query: ["start_date": startStr, "end_date": endStr],
                 token: token
             )
-            async let sleepPeriodsTask: OuraListResponse<SleepPeriodItem>? = try? get(
+            async let sleepPeriodsTask: Result<OuraListResponse<SleepPeriodItem>, Error> = getResult(
                 "https://api.ouraring.com/v2/usercollection/sleep",
                 query: ["start_date": startStr, "end_date": endStr],
                 token: token
             )
-            async let activityTask: OuraListResponse<DailyActivityItem>? = try? get(
+            async let activityTask: Result<OuraListResponse<DailyActivityItem>, Error> = getResult(
                 "https://api.ouraring.com/v2/usercollection/daily_activity",
                 query: ["start_date": startStr, "end_date": endStr],
                 token: token
             )
-            async let workoutTask: OuraListResponse<WorkoutItem>? = try? get(
+            async let workoutTask: Result<OuraListResponse<WorkoutItem>, Error> = getResult(
                 "https://api.ouraring.com/v2/usercollection/workout",
                 query: ["start_date": startStr, "end_date": endStr],
                 token: token
             )
 
-            let (readinessResp, dailySleepResp, sleepResp, activityResp, workoutResp) =
+            let (readinessRes, dailySleepRes, sleepRes, activityRes, workoutRes) =
                 await (readinessTask, dailySleepTask, sleepPeriodsTask, activityTask, workoutTask)
+
+            let readinessResp = try? readinessRes.get()
+            let dailySleepResp = try? dailySleepRes.get()
+            let sleepResp = try? sleepRes.get()
+            let activityResp = try? activityRes.get()
+            let workoutResp = try? workoutRes.get()
+
+            if readinessResp == nil && dailySleepResp == nil && sleepResp == nil && activityResp == nil && workoutResp == nil {
+                let firstError: Error? = [
+                    readinessRes.failureError,
+                    dailySleepRes.failureError,
+                    sleepRes.failureError,
+                    activityRes.failureError,
+                    workoutRes.failureError,
+                ].compactMap { $0 }.first
+                throw firstError ?? OuraError.server("Couldn't reach Oura.")
+            }
 
             let todayStr = OuraSnapshot.dayString(for: now)
             let latestReadiness = readinessResp?.data.last(where: { $0.day == todayStr })
@@ -448,6 +465,14 @@ final class OuraService: NSObject, ObservableObject {
         return formatter
     }()
 
+    private func getResult<Reply: Decodable>(_ address: String, query: [String: String], token: String) async -> Result<Reply, Error> {
+        do {
+            return .success(try await get(address, query: query, token: token))
+        } catch {
+            return .failure(error)
+        }
+    }
+
     private func get<Reply: Decodable>(_ address: String, query: [String: String], token: String) async throws -> Reply {
         guard var components = URLComponents(string: address) else {
             throw OuraError.server("Invalid Oura endpoint.")
@@ -511,6 +536,13 @@ final class OuraService: NSObject, ObservableObject {
             return "No internet connection."
         default: return "Couldn't reach Oura: \(error.localizedDescription)"
         }
+    }
+}
+
+private extension Result where Failure == Error {
+    var failureError: Error? {
+        if case .failure(let error) = self { return error }
+        return nil
     }
 }
 
