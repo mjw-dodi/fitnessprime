@@ -3,8 +3,9 @@ import CoreMotion
 import WatchKit
 
 /// Calibrex-inspired wrist IMU rep counter and velocity-loss tracker for Apple Watch.
-/// Projects CoreMotion userAcceleration onto the gravity axis at 50 Hz to detect
-/// concentric/eccentric rep cycles, rep tempo, and velocity drop (fatigue / estimated RIR).
+/// Projects CoreMotion userAcceleration in the gravity-aligned reference frame at 50 Hz
+/// onto the lift's dominant axis (vertical or horizontal) to detect rep cycles, tempo,
+/// and velocity drop (fatigue / estimated RIR).
 @MainActor
 final class RepMotionTracker: ObservableObject {
     @Published private(set) var isTracking = false
@@ -22,9 +23,10 @@ final class RepMotionTracker: ObservableObject {
         return q
     }()
 
-    // Signal state (accessed only on `queue` while active)
+    // Signal state (accessed on MainActor while active)
+    private var motionAxis: (x: Double, y: Double, z: Double)?
     private var filteredAccel: Double = 0
-    private var verticalVelocity: Double = 0
+    private var axisVelocity: Double = 0
     private var currentRepPeakVelocity: Double = 0
     private var inConcentricPhase = false
     private var lastRepTimestamp: TimeInterval = 0
@@ -83,8 +85,9 @@ final class RepMotionTracker: ObservableObject {
         averageTempoSeconds = nil
         velocityLossPercent = nil
         estimatedRIR = nil
+        motionAxis = nil
         filteredAccel = 0
-        verticalVelocity = 0
+        axisVelocity = 0
         currentRepPeakVelocity = 0
         inConcentricPhase = false
         lastRepTimestamp = 0
@@ -95,20 +98,39 @@ final class RepMotionTracker: ObservableObject {
 
     private nonisolated func processSample(_ data: CMDeviceMotion) {
         let ua = data.userAcceleration
-        let g = data.gravity
-        // Gravity points downward (-z when wrist flat); projecting onto -g gives upward acceleration in G's.
-        let upwardG = -(ua.x * g.x + ua.y * g.y + ua.z * g.z)
+        let r = data.attitude.rotationMatrix
+        // Transpose of attitude.rotationMatrix maps device-frame userAcceleration into the
+        // fixed gravity-aligned reference frame (z = upward, x/y = horizontal plane).
+        let wx = r.m11 * ua.x + r.m21 * ua.y + r.m31 * ua.z
+        let wy = r.m12 * ua.x + r.m22 * ua.y + r.m32 * ua.z
+        let wz = r.m13 * ua.x + r.m23 * ua.y + r.m33 * ua.z
         let dt = 1.0 / sampleHz
 
         Task { @MainActor in
             guard self.isTracking else { return }
-            // Exponential low-pass filter to reject high-frequency jitter
-            self.filteredAccel = 0.25 * upwardG + 0.75 * self.filteredAccel
 
-            // Leaky vertical velocity integration (m/s) for relative peak velocity per rep
-            self.verticalVelocity = self.verticalVelocity * 0.96 + (self.filteredAccel * 9.81) * dt
-            if self.verticalVelocity > self.currentRepPeakVelocity {
-                self.currentRepPeakVelocity = self.verticalVelocity
+            if self.motionAxis == nil {
+                let horiz = hypot(wx, wy)
+                let total = hypot(horiz, wz)
+                if total > self.concentricThresholdG {
+                    if abs(wz) >= horiz {
+                        self.motionAxis = (0, 0, 1)
+                    } else if horiz > 0 {
+                        self.motionAxis = (wx / horiz, wy / horiz, 0)
+                    }
+                }
+            }
+
+            let axis = self.motionAxis ?? (0, 0, 1)
+            let axisG = wx * axis.x + wy * axis.y + wz * axis.z
+
+            // Exponential low-pass filter to reject high-frequency jitter
+            self.filteredAccel = 0.25 * axisG + 0.75 * self.filteredAccel
+
+            // Leaky axis velocity integration (m/s) for relative peak velocity per rep
+            self.axisVelocity = self.axisVelocity * 0.96 + (self.filteredAccel * 9.81) * dt
+            if self.axisVelocity > self.currentRepPeakVelocity {
+                self.currentRepPeakVelocity = self.axisVelocity
             }
 
             let now = Date().timeIntervalSince1970
