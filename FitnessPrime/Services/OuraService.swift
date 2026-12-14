@@ -213,10 +213,11 @@ final class OuraService: NSObject, ObservableObject {
     }
 
     func resetAll() {
-        if isConnected { disconnect() }
+        disconnect()
         clientId = ""
         clientSecret = ""
         message = nil
+        useInReadiness = true
         UserDefaults.standard.removeObject(forKey: Keys.useInReadiness)
     }
 

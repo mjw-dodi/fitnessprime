@@ -1412,6 +1412,7 @@ class AppViewModel: ObservableObject {
         SavedWorkoutStore.shared.resetAll()
         RepScheme.reset()
         StravaService.shared.resetAll()
+        OuraService.shared.resetAll()
         
         UserDefaults.standard.removeObject(forKey: profileKey)
         UserDefaults.standard.removeObject(forKey: statsKey)
